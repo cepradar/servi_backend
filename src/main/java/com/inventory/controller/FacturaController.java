@@ -12,6 +12,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@PreAuthorize("isAuthenticated()")
 @RequestMapping("/api/facturas")
 public class FacturaController {
 
@@ -30,7 +31,6 @@ public class FacturaController {
      * El PDF se genera en memoria y no se almacena en disco.
      */
     @GetMapping("/pdf/{ventaId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
     public ResponseEntity<byte[]> generarFactura(@PathVariable String ventaId, Authentication auth) {
         try {
             boolean isTecnico = auth.getAuthorities().stream()

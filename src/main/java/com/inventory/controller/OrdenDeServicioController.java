@@ -30,7 +30,7 @@ public class OrdenDeServicioController {
     private DocumentoGeneradorService documentoGeneradorService;
 
     @PostMapping("/registrar")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('orders.create')")
     public ResponseEntity<?> registrar(@RequestBody OrdenDeServicioDto dto, Authentication auth) {
         try {
             log.info("Recibiendo solicitud de registro de servicio: {}", dto);
@@ -44,7 +44,7 @@ public class OrdenDeServicioController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('orders.update')")
     public ResponseEntity<?> actualizar(@PathVariable String id, @RequestBody OrdenDeServicioDto dto) {
         try {
             OrdenDeServicioDto updated = service.actualizarServicio(id, dto);
@@ -55,7 +55,7 @@ public class OrdenDeServicioController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('orders.read')")
     public ResponseEntity<?> obtener(@PathVariable String id) {
         try {
             OrdenDeServicioDto dto = service.obtenerServicioPorId(id);
@@ -66,7 +66,7 @@ public class OrdenDeServicioController {
     }
 
     @GetMapping("/cliente/{clienteId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('orders.read')")
     public ResponseEntity<?> porCliente(@PathVariable String clienteId) {
         try {
             List<OrdenDeServicioDto> list = service.obtenerServiciosPorCliente(clienteId);
@@ -77,7 +77,7 @@ public class OrdenDeServicioController {
     }
 
     @GetMapping("/cliente/{clienteId}/{tipoDocumentoId}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('orders.read')")
     public ResponseEntity<?> porCliente(@PathVariable String clienteId, @PathVariable String tipoDocumentoId) {
         try {
             List<OrdenDeServicioDto> list = service.obtenerServiciosPorCliente(clienteId, tipoDocumentoId);
@@ -88,7 +88,7 @@ public class OrdenDeServicioController {
     }
 
     @GetMapping("/listar")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('orders.read')")
     public ResponseEntity<?> listar() {
         try {
             List<OrdenDeServicioDto> list = service.obtenerTodosServicios();
@@ -103,7 +103,7 @@ public class OrdenDeServicioController {
      * Usada por la pantalla "Asignar Técnico".
      */
     @GetMapping("/pendientes-asignacion")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('orders.read')")
     public ResponseEntity<?> pendientesAsignacion() {
         try {
             List<OrdenDeServicioDto> list = service.obtenerOrdenesParaAsignar();
@@ -118,7 +118,7 @@ public class OrdenDeServicioController {
      * Body: { "tecnicoUsername": "username_del_tecnico" }
      */
     @PostMapping("/{id}/asignar-tecnico")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('orders.update')")
     public ResponseEntity<?> asignarTecnico(@PathVariable String id,
                                              @RequestBody Map<String, String> body,
                                              Authentication auth) {
@@ -142,7 +142,7 @@ public class OrdenDeServicioController {
      * Usada por la pantalla "Responder Orden".
      */
     @GetMapping("/mis-ordenes")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('orders.read')")
     public ResponseEntity<?> misOrdenes(Authentication auth) {
         try {
             List<OrdenDeServicioDto> list = service.obtenerMisOrdenes(auth.getName());
@@ -156,7 +156,7 @@ public class OrdenDeServicioController {
      * Devuelve órdenes en estado LISTA o REPARADA, listas para entregar.
      */
     @GetMapping("/ordenes-para-entregar")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasAuthority('orders.read')")
     public ResponseEntity<?> obtenerOrdenesParaEntregar() {
         try {
             List<OrdenDeServicioDto> list = service.obtenerOrdenesParaEntregar();
@@ -172,7 +172,7 @@ public class OrdenDeServicioController {
      * Los técnicos solo pueden actualizar órdenes asignadas a ellos.
      */
     @PutMapping("/{id}/cerrar-tecnico")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasAuthority('orders.update')")
     public ResponseEntity<?> cerrarOrdenTecnico(@PathVariable String id,
                                                 @RequestBody OrdenDeServicioDto body,
                                                 Authentication auth) {
@@ -196,7 +196,7 @@ public class OrdenDeServicioController {
      * Marca una orden como ENTREGADA. Accesible para ADMIN y TECNICO.
      */
     @PutMapping("/{id}/entregar")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasAuthority('orders.update')")
     public ResponseEntity<?> entregarOrden(@PathVariable String id, Authentication auth) {
         try {
             OrdenDeServicioDto updated = service.entregarOrden(id, auth.getName());
@@ -209,7 +209,7 @@ public class OrdenDeServicioController {
     }
 
     @PutMapping("/{id}/estado/{estado}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('orders.update')")
     public ResponseEntity<?> cambiarEstado(@PathVariable String id, @PathVariable String estado, Authentication auth) {
         try {
             OrdenDeServicioDto updated = service.cambiarEstado(id, estado, auth.getName());
@@ -220,7 +220,7 @@ public class OrdenDeServicioController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('orders.delete')")
     public ResponseEntity<?> eliminar(@PathVariable String id) {
         try {
             service.eliminarServicio(id);
@@ -236,7 +236,7 @@ public class OrdenDeServicioController {
      * ADMIN puede descargar cualquier orden; TECNICO solo las asignadas a él.
      */
     @GetMapping("/{id}/pdf")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasAuthority('orders.read')")
     public ResponseEntity<byte[]> descargarPdf(@PathVariable String id, Authentication auth) {
         try {
             // Validar acceso para técnicos: solo pueden descargar su propia orden

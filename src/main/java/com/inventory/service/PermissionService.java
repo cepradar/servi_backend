@@ -21,6 +21,9 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
 @Service("permissionService")
 public class PermissionService {
 
@@ -36,38 +39,46 @@ public class PermissionService {
     @Autowired
     private PermissionAuditLogRepository auditLogRepository;
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // Autorización (uso en @PreAuthorize)
-    // ─────────────────────────────────────────────────────────────────────────
+    public boolean hasPermission(
+            Authentication authentication,
+            String permissionCode) {
 
-    /**
-     * Verifica si el usuario autenticado tiene un permiso específico.
-     * Uso: @PreAuthorize("@permissionService.hasPermission(authentication, 'users.create')")
-     */
-    public boolean hasPermission(Authentication authentication, String permissionCode) {
-        if (authentication == null || !authentication.isAuthenticated()) return false;
-        String roleName = resolveRoleName(authentication);
-        if (roleName == null) return false;
-        return rolePermissionRepository
-                .findByRoleNameAndPermissionCode(roleName, permissionCode)
-                .map(RolePermission::isActive)
-                .orElse(false);
+        if (authentication == null ||
+                !authentication.isAuthenticated() ||
+                permissionCode == null ||
+                permissionCode.isBlank()) {
+            return false;
+        }
+
+        return authentication
+                .getAuthorities()
+                .stream()
+                .anyMatch(
+                        authority -> permissionCode.equals(
+                                authority.getAuthority()));
     }
 
-    /**
-     * Verifica si el usuario tiene ALGUNO de los permisos listados.
-     * Uso: @PreAuthorize("@permissionService.hasAnyPermission(authentication, 'sales.read,sales.create')")
-     */
-    public boolean hasAnyPermission(Authentication authentication, String codesCommaSeparated) {
-        if (authentication == null || !authentication.isAuthenticated()) return false;
-        String roleName = resolveRoleName(authentication);
-        if (roleName == null) return false;
-        Set<String> active = new HashSet<>(
-                rolePermissionRepository.findActivePermissionCodesByRoleName(roleName));
-        for (String code : codesCommaSeparated.split(",")) {
-            if (active.contains(code.trim())) return true;
+    public boolean hasAnyPermission(
+            Authentication authentication,
+            String codesCommaSeparated) {
+
+        if (authentication == null ||
+                !authentication.isAuthenticated() ||
+                codesCommaSeparated == null) {
+            return false;
         }
-        return false;
+
+        Set<String> userAuthorities = authentication
+                .getAuthorities()
+                .stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.toSet());
+
+        return Arrays.stream(
+                codesCommaSeparated.split(","))
+                .map(String::trim)
+                .filter(code -> !code.isBlank())
+                .anyMatch(userAuthorities::contains);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -87,8 +98,13 @@ public class PermissionService {
         return permisosRepository.findCatalog().stream().map(p -> {
             PermissionDto dto = new PermissionDto(p);
             RolePermission rp = byPermId.get(p.getId());
-            dto.setAssigned(rp != null && rp.isActive());
-            if (rp != null) dto.setGrantedBy(rp.getGrantedBy());
+            dto.setAssigned(
+                    rp != null
+                            && rp.isActive()
+                            && Boolean.TRUE.equals(
+                                    p.getActive()));
+            if (rp != null)
+                dto.setGrantedBy(rp.getGrantedBy());
             return dto;
         }).collect(Collectors.toList());
     }
@@ -123,13 +139,20 @@ public class PermissionService {
             PermissionDto dto = new PermissionDto(p);
             if (roleName != null) {
                 RolePermission rp = roleMap.get(p.getId());
-                dto.setAssigned(rp != null && rp.isActive());
-                if (rp != null) dto.setGrantedBy(rp.getGrantedBy());
+                dto.setAssigned(
+        rp != null
+                && rp.isActive()
+                && Boolean.TRUE.equals(
+                        p.getActive()
+                )
+);
+                if (rp != null)
+                    dto.setGrantedBy(rp.getGrantedBy());
             }
             String cat = p.getCategoryKey() != null ? p.getCategoryKey() : "__default__";
             tree.computeIfAbsent(p.getModuleKey(), k -> new LinkedHashMap<>())
-                .computeIfAbsent(cat, k -> new ArrayList<>())
-                .add(dto);
+                    .computeIfAbsent(cat, k -> new ArrayList<>())
+                    .add(dto);
         }
 
         List<PermissionCatalogDto> result = new ArrayList<>();
@@ -151,18 +174,18 @@ public class PermissionService {
 
     @Transactional
     public void updateRolePermissions(String roleName, List<RolePermissionBulkDto> changes,
-                                      String changedBy) {
+            String changedBy) {
         Rol rol = rolesRepository.findByName(roleName);
-        if (rol == null) throw new IllegalArgumentException("Rol no encontrado: " + roleName);
+        if (rol == null)
+            throw new IllegalArgumentException("Rol no encontrado: " + roleName);
 
         for (RolePermissionBulkDto dto : changes) {
             Permisos permiso = permisosRepository.findByCode(dto.getPermissionCode())
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Permiso no encontrado: " + dto.getPermissionCode()));
 
-            Optional<RolePermission> existing =
-                    rolePermissionRepository.findByRoleNameAndPermissionCode(
-                            roleName, dto.getPermissionCode());
+            Optional<RolePermission> existing = rolePermissionRepository.findByRoleNameAndPermissionCode(
+                    roleName, dto.getPermissionCode());
 
             Boolean oldValue;
             if (existing.isPresent()) {
@@ -207,15 +230,80 @@ public class PermissionService {
 
     private String toModuleLabel(String moduleKey) {
         return switch (moduleKey) {
-            case "users"     -> "Usuarios";
+            case "users" -> "Usuarios";
             case "inventory" -> "Inventario";
-            case "clients"   -> "Clientes";
-            case "sales"     -> "Ventas";
-            case "orders"    -> "Órdenes de Servicio";
-            case "audit"     -> "Auditoría";
-            case "config"    -> "Configuración";
-            case "reports"   -> "Reportes";
-            default          -> moduleKey;
+            case "clients" -> "Clientes";
+            case "sales" -> "Ventas";
+            case "orders" -> "Órdenes de Servicio";
+            case "audit" -> "Auditoría";
+            case "config" -> "Configuración";
+            case "reports" -> "Reportes";
+            default -> moduleKey;
         };
     }
+
+    /**
+ * Construye las authorities efectivas de un rol.
+ *
+ * Siempre incluye:
+ *
+ *     ROLE_NOMBRE
+ *
+ * y adicionalmente todos los permisos activos:
+ *
+ *     users.read
+ *     users.create
+ *     inventory.read
+ *     ...
+ */
+public Collection<? extends GrantedAuthority> getAuthoritiesForRole(
+        String roleName) {
+
+    if (roleName == null || roleName.isBlank()) {
+        return Collections.emptyList();
+    }
+
+    Set<String> authorityNames =
+            new LinkedHashSet<>();
+
+    /*
+     * Authority del rol.
+     */
+    authorityNames.add(
+            "ROLE_" + roleName
+    );
+
+    /*
+     * Authorities granulares provenientes de
+     * role_permissions + permisos.
+     */
+    List<String> permissionCodes =
+            rolePermissionRepository
+                    .findActivePermissionCodesByRoleName(
+                            roleName
+                    );
+
+    if (permissionCodes != null) {
+
+        permissionCodes.stream()
+                .filter(
+                        Objects::nonNull
+                )
+                .map(String::trim)
+                .filter(
+                        code -> !code.isBlank()
+                )
+                .forEach(
+                        authorityNames::add
+                );
+    }
+
+    return authorityNames.stream()
+            .map(
+                    SimpleGrantedAuthority::new
+            )
+            .collect(
+                    Collectors.toList()
+            );
+}
 }

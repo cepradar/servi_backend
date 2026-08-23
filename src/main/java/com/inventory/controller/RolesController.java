@@ -15,7 +15,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/roles")
-@PreAuthorize("hasRole('ADMIN')")
 public class RolesController {
 
     @Autowired
@@ -25,11 +24,13 @@ public class RolesController {
     private RolePermissionRepository rolePermissionRepository;
 
     @GetMapping
+    @PreAuthorize("hasAuthority('roles.read')")
     public ResponseEntity<List<Rol>> listRoles() {
         return ResponseEntity.ok(rolesRepository.findAll());
     }
 
     @GetMapping("/active")
+    @PreAuthorize("hasAuthority('roles.read')")
     public ResponseEntity<List<Rol>> listActiveRoles() {
         return ResponseEntity.ok(
                 rolesRepository.findAll().stream()
@@ -38,6 +39,7 @@ public class RolesController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('roles.create')")
     public ResponseEntity<Rol> createRole(@RequestBody Rol role) {
         if (role == null || role.getName() == null || role.getName().isBlank()) {
             return ResponseEntity.badRequest().build();
@@ -49,6 +51,7 @@ public class RolesController {
     }
 
     @PutMapping("/{name}")
+    @PreAuthorize("hasAuthority('roles.update')")
     public ResponseEntity<Rol> updateRole(@PathVariable String name, @RequestBody Rol updated) {
         Rol existing = rolesRepository.findByName(name);
         if (existing == null) return ResponseEntity.notFound().build();
@@ -61,6 +64,7 @@ public class RolesController {
     }
 
     @DeleteMapping("/{name}")
+    @PreAuthorize("hasAuthority('roles.delete')")
     @Transactional
     public ResponseEntity<Void> deleteRole(@PathVariable String name) {
         Rol existing = rolesRepository.findByName(name);

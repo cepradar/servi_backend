@@ -29,7 +29,7 @@ public class SedeController {
     // ── CRUD Sedes (solo ADMIN) ──────────────────────────────────────────────
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.create')")
     public ResponseEntity<?> crearSede(@Valid @RequestBody SedeRegistroDto dto) {
         try {
             SedeDto sede = sedeService.crearSede(dto);
@@ -43,7 +43,7 @@ public class SedeController {
     }
 
     @PutMapping("/{codigoSede}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.update')")
     public ResponseEntity<?> actualizarSede(@PathVariable String codigoSede,
                                              @Valid @RequestBody SedeRegistroDto dto) {
         try {
@@ -55,7 +55,7 @@ public class SedeController {
     }
 
     @DeleteMapping("/{codigoSede}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.delete')")
     public ResponseEntity<?> eliminarSede(@PathVariable String codigoSede) {
         try {
             sedeService.eliminarSede(codigoSede);
@@ -66,7 +66,7 @@ public class SedeController {
     }
 
     @PatchMapping("/{codigoSede}/activar")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.update')")
     public ResponseEntity<?> activarSede(@PathVariable String codigoSede) {
         try {
             SedeDto sede = sedeService.cambiarEstadoSede(codigoSede, true);
@@ -77,7 +77,7 @@ public class SedeController {
     }
 
     @PatchMapping("/{codigoSede}/desactivar")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.update')")
     public ResponseEntity<?> desactivarSede(@PathVariable String codigoSede) {
         try {
             SedeDto sede = sedeService.cambiarEstadoSede(codigoSede, false);
@@ -92,7 +92,7 @@ public class SedeController {
      * Usado desde el panel de administración de sedes del frontend.
      */
     @PatchMapping("/{codigoSede}/toggle-activo")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.update')")
     public ResponseEntity<?> toggleActivoSede(@PathVariable String codigoSede) {
         try {
             SedeDto actual = sedeService.obtenerSedePorCodigo(codigoSede);
@@ -104,7 +104,7 @@ public class SedeController {
     }
 
     @GetMapping("/{codigoSede}")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('sede.read')")
     public ResponseEntity<?> obtenerSede(@PathVariable String codigoSede) {
         try {
             SedeDto sede = sedeService.obtenerSedePorCodigo(codigoSede);
@@ -115,13 +115,13 @@ public class SedeController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.read')")
     public ResponseEntity<List<SedeDto>> listarTodasSedes() {
         return ResponseEntity.ok(sedeService.listarTodasSedes());
     }
 
     @GetMapping("/activas")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('sede.read')")
     public ResponseEntity<List<SedeDto>> listarSedesActivas() {
         return ResponseEntity.ok(sedeService.listarSedesActivas());
     }
@@ -133,7 +133,7 @@ public class SedeController {
      * Solo devuelve sedes activas asignadas explícitamente en usuario_sede.
      */
     @GetMapping("/mis-sedes")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('sede.read')")
     public ResponseEntity<List<SedeDto>> misSedes(Authentication auth) {
         return ResponseEntity.ok(sedeService.obtenerSedesPermitidasParaUsuario(auth.getName()));
     }
@@ -141,7 +141,7 @@ public class SedeController {
     // ── Gestión de Usuarios por Sede ─────────────────────────────────────────
 
     @PostMapping("/{codigoSede}/usuarios/{username}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.update')")
     public ResponseEntity<?> asignarUsuarioASede(@PathVariable String codigoSede,
                                                   @PathVariable String username) {
         try {
@@ -155,7 +155,7 @@ public class SedeController {
     }
 
     @DeleteMapping("/{codigoSede}/usuarios/{username}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.update')")
     public ResponseEntity<?> removerUsuarioDeSede(@PathVariable String codigoSede,
                                                    @PathVariable String username) {
         try {
@@ -167,7 +167,7 @@ public class SedeController {
     }
 
     @GetMapping("/{codigoSede}/usuarios")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.read')")
     public ResponseEntity<List<UsuarioSedeDto>> listarUsuariosDeSede(@PathVariable String codigoSede) {
         return ResponseEntity.ok(sedeService.listarUsuariosDeSede(codigoSede));
     }
@@ -175,7 +175,7 @@ public class SedeController {
     // ── Gestión de Sedes por Usuario ─────────────────────────────────────────
 
     @PostMapping("/usuarios/{username}/sedes/{codigoSede}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.update')")
     public ResponseEntity<?> asignarSedeAUsuario(@PathVariable String username,
                                                   @PathVariable String codigoSede) {
         try {
@@ -187,7 +187,7 @@ public class SedeController {
     }
 
     @DeleteMapping("/usuarios/{username}/sedes/{codigoSede}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.update')")
     public ResponseEntity<?> removerSedeDeUsuario(@PathVariable String username,
                                                    @PathVariable String codigoSede) {
         try {
@@ -199,7 +199,7 @@ public class SedeController {
     }
 
     @GetMapping("/usuarios/{username}/sedes")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('sede.read')")
     public ResponseEntity<List<UsuarioSedeDto>> listarSedesDeUsuario(@PathVariable String username) {
         return ResponseEntity.ok(sedeService.listarSedesDeUsuario(username));
     }

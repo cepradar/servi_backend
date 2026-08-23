@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.inventory.dto.ClienteDto;
 import com.inventory.service.ClienteService;
@@ -19,6 +20,7 @@ public class ClienteController {
     private ClienteService clienteService;
 
     @PostMapping("/crear")
+    @PreAuthorize("hasAuthority('clientes.create')")
     public ResponseEntity<ClienteDto> crearCliente(@RequestBody ClienteDto clienteDto) {
         try {
             return ResponseEntity.ok(clienteService.crearCliente(clienteDto));
@@ -30,16 +32,19 @@ public class ClienteController {
     }
 
     @GetMapping("/listar")
+    @PreAuthorize("hasAuthority('clientes.read')")
     public ResponseEntity<List<ClienteDto>> listarClientes() {
         return ResponseEntity.ok(clienteService.listarClientes());
     }
 
     @GetMapping("/{nit}")
+    @PreAuthorize("hasAuthority('clientes.read')")
     public ResponseEntity<List<ClienteDto>> buscarClientesPorNit(@PathVariable String nit) {
         return ResponseEntity.ok(clienteService.buscarClientesPorNit(nit));
     }
 
     @GetMapping("/{nit}/{tipoDocumentoId}")
+    @PreAuthorize("hasAuthority('clientes.read')")
     public ResponseEntity<ClienteDto> buscarCliente(@PathVariable String nit, @PathVariable String tipoDocumentoId) {
         Optional<ClienteDto> cliente = clienteService.buscarCliente(nit, tipoDocumentoId);
         return cliente.map(ResponseEntity::ok)
@@ -47,11 +52,13 @@ public class ClienteController {
     }
 
     @PutMapping("/actualizar/{nit}/{tipoDocumentoId}")
+    @PreAuthorize("hasAuthority('clientes.update')")
     public ResponseEntity<ClienteDto> actualizarCliente(@PathVariable String nit, @PathVariable String tipoDocumentoId, @RequestBody ClienteDto clienteDto) {
         return ResponseEntity.ok(clienteService.actualizarCliente(nit, tipoDocumentoId, clienteDto));
     }
 
     @DeleteMapping("/eliminar/{nit}/{tipoDocumentoId}")
+    @PreAuthorize("hasAuthority('clientes.delete')")
     public ResponseEntity<Void> eliminarCliente(@PathVariable String nit, @PathVariable String tipoDocumentoId) {
         clienteService.eliminarCliente(nit, tipoDocumentoId);
         return ResponseEntity.ok().build();

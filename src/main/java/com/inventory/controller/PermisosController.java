@@ -36,7 +36,7 @@ public class PermisosController {
 
     /** Lista todos los permisos del catálogo */
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('permissions.read')")
     public ResponseEntity<List<PermissionDto>> getAllPermisos() {
         List<PermissionDto> result = permisosRepository.findAll().stream()
                 .map(PermissionDto::new)
@@ -49,7 +49,7 @@ public class PermisosController {
      * Opcional: ?roleName=ADMIN para incluir estado de asignación.
      */
     @GetMapping("/catalog")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('permissions.read')")
     public ResponseEntity<List<PermissionCatalogDto>> getCatalog(
             @RequestParam(required = false) String roleName) {
         return ResponseEntity.ok(permissionService.getCatalog(roleName));
@@ -59,7 +59,7 @@ public class PermisosController {
 
     /** Permisos del catálogo con estado de asignación para el rol indicado */
     @GetMapping("/role/{roleName}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('permissions.read')")
     public ResponseEntity<List<PermissionDto>> getPermisosByRole(
             @PathVariable String roleName) {
         return ResponseEntity.ok(permissionService.getPermissionsForRole(roleName));
@@ -70,7 +70,7 @@ public class PermisosController {
      * Recibe la lista completa de cambios; solo aplica los que difieren del estado actual.
      */
     @PutMapping("/role/{roleName}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('permissions.update')")
     public ResponseEntity<?> updatePermisosByRole(
             @PathVariable String roleName,
             @RequestBody List<RolePermissionBulkDto> permisos,
@@ -91,7 +91,7 @@ public class PermisosController {
      * Uso: frontend los almacena para decidir qué mostrar.
      */
     @GetMapping("/me")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('permissions.read')")
     public ResponseEntity<List<String>> getMyPermissions(Authentication authentication) {
         String roleName = authentication.getAuthorities().stream()
                 .map(a -> a.getAuthority())
@@ -106,7 +106,7 @@ public class PermisosController {
     // ── CRUD de definiciones de permisos ──────────────────────────────────────
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('permissions.create')")
     public ResponseEntity<PermissionDto> createPermission(
             @RequestBody Permisos permiso) {
         if (permisosRepository.findByCode(permiso.getCode()).isPresent()) {
@@ -117,7 +117,7 @@ public class PermisosController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('permissions.update')")
     public ResponseEntity<PermissionDto> updatePermission(
             @PathVariable Long id, @RequestBody Permisos updated) {
         return permisosRepository.findById(id).map(p -> {
@@ -135,7 +135,7 @@ public class PermisosController {
     // ── Audit log ─────────────────────────────────────────────────────────────
 
     @GetMapping("/audit/role/{roleName}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('permissions.read')")
     public ResponseEntity<List<PermissionAuditLog>> getAuditByRole(
             @PathVariable String roleName) {
         return ResponseEntity.ok(

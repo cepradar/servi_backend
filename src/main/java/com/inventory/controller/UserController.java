@@ -5,7 +5,6 @@ import com.inventory.dto.UpdatePswUserDto;
 import com.inventory.dto.UserDto;
 import com.inventory.dto.LoginRequest;
 import com.inventory.dto.RegisterRequest;
-import com.inventory.model.Rol;
 import com.inventory.model.User;
 import com.inventory.service.UsuarioService;
 import com.inventory.util.JwtUtil;

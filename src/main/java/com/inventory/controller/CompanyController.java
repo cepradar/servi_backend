@@ -24,6 +24,7 @@ public class CompanyController {
      * Obtener información de la empresa (principal)
      */
     @GetMapping("/info")
+    @PreAuthorize("hasAuthority('company.read')")
     public ResponseEntity<CompanyDto> getCompanyInfo() {
         return companyService.getCompanyInfo()
                 .map(ResponseEntity::ok)
@@ -44,7 +45,7 @@ public class CompanyController {
      * Crear nueva empresa
      */
     @PostMapping("/crear")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('company.create')")
     public ResponseEntity<CompanyDto> createCompany(@RequestBody CompanyDto companyDto) {
         try {
             CompanyDto created = companyService.createCompany(companyDto);
@@ -58,7 +59,7 @@ public class CompanyController {
      * Actualizar información de la empresa
      */
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('company.update')")
     public ResponseEntity<CompanyDto> updateCompany(
             @PathVariable Long id,
             @RequestBody CompanyDto companyDto) {
@@ -74,7 +75,7 @@ public class CompanyController {
      * Actualizar logo de la empresa
      */
     @PostMapping("/{id}/logo")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('company.update')")
     public ResponseEntity<String> updateCompanyLogo(
             @PathVariable Long id,
             @RequestParam("file") MultipartFile file) {
@@ -96,7 +97,7 @@ public class CompanyController {
      * Actualizar segundo logo de la empresa
      */
     @PostMapping("/{id}/logo2")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('company.update')")
     public ResponseEntity<String> updateCompanyLogo2(
             @PathVariable Long id,
             @RequestParam("file") MultipartFile file) {
@@ -142,7 +143,7 @@ public class CompanyController {
      * Obtener todas las empresas
      */
     @GetMapping("/listar")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('company.read')")
     public ResponseEntity<List<CompanyDto>> getAllCompanies() {
         List<CompanyDto> companies = companyService.getAllCompanies();
         return ResponseEntity.ok(companies);
@@ -152,7 +153,7 @@ public class CompanyController {
      * Eliminar empresa
      */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('company.delete')")
     public ResponseEntity<String> deleteCompany(@PathVariable Long id) {
         try {
             companyService.deleteCompany(id);

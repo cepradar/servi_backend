@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -19,6 +20,7 @@ public class ProveedorController {
     private ProveedorRepository proveedorRepository;
 
     @GetMapping("/listar")
+    @PreAuthorize("hasAuthority('suppliers.read')")
     public ResponseEntity<List<ProveedorDto>> listar() {
         List<ProveedorDto> lista = proveedorRepository.findAll()
                 .stream().map(ProveedorDto::new).collect(Collectors.toList());
@@ -26,6 +28,7 @@ public class ProveedorController {
     }
 
     @GetMapping("/activos")
+    @PreAuthorize("hasAuthority('suppliers.read')")
     public ResponseEntity<List<ProveedorDto>> listarActivos() {
         List<ProveedorDto> lista = proveedorRepository.findByActivoTrue()
                 .stream().map(ProveedorDto::new).collect(Collectors.toList());
@@ -33,6 +36,7 @@ public class ProveedorController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('suppliers.read')")
     public ResponseEntity<ProveedorDto> obtener(@PathVariable Long id) {
         return proveedorRepository.findById(id)
                 .map(p -> ResponseEntity.ok(new ProveedorDto(p)))
@@ -40,6 +44,7 @@ public class ProveedorController {
     }
 
     @PostMapping("/crear")
+    @PreAuthorize("hasAuthority('suppliers.create')")
     public ResponseEntity<ProveedorDto> crear(@RequestBody ProveedorDto dto) {
         if (dto.getNombre() == null || dto.getNombre().isBlank()) {
             return ResponseEntity.badRequest().build();
@@ -50,6 +55,7 @@ public class ProveedorController {
     }
 
     @PutMapping("/actualizar/{id}")
+    @PreAuthorize("hasAuthority('suppliers.update')")
     public ResponseEntity<ProveedorDto> actualizar(@PathVariable Long id, @RequestBody ProveedorDto dto) {
         return proveedorRepository.findById(id).map(existente -> {
             existente.setNombre(dto.getNombre());
@@ -70,6 +76,7 @@ public class ProveedorController {
     }
 
     @DeleteMapping("/eliminar/{id}")
+    @PreAuthorize("hasAuthority('suppliers.delete')")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         return proveedorRepository.findById(id).map(p -> {
             p.setActivo(false);

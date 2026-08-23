@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import com.inventory.model.EventoProducto;
@@ -17,12 +18,14 @@ public class EventoProductoController {
     private EventoProductoService service;
 
     @PostMapping
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<EventoProducto> registrarEvento(@RequestBody EventoProducto evento) {
         EventoProducto creado = service.registrarEvento(evento);
         return new ResponseEntity<>(creado, HttpStatus.CREATED);
     }
 
     @GetMapping("/producto/{id}")
+    @PreAuthorize("hasAuthority('eventos.read')")
     public List<EventoProducto> eventosPorProducto(@PathVariable String id) {
         return service.obtenerEventosPorProducto(id);
     }

@@ -23,40 +23,42 @@ public class ServicioController {
 
     /** Lista todos los servicios (activos e inactivos). Solo ADMIN. */
     @GetMapping("/listar")
-    @PreAuthorize("hasAnyRole('ADMIN','TECNICO')")
+    @PreAuthorize("hasAuthority('servicio.read')")
     public ResponseEntity<List<ServicioDto>> listar() {
         return ResponseEntity.ok(servicioService.listar());
     }
 
     /** Lista solo los servicios activos. Disponible para cualquier usuario autenticado. */
     @GetMapping("/activos")
+    @PreAuthorize("hasAuthority('servicio.read')")
     public ResponseEntity<List<ServicioDto>> listarActivos() {
         return ResponseEntity.ok(servicioService.listarActivos());
     }
 
     /** Obtiene un servicio por ID. */
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('servicio.read')")
     public ResponseEntity<ServicioDto> obtener(@PathVariable Long id) {
         return ResponseEntity.ok(servicioService.obtenerPorId(id));
     }
 
     /** Crea un nuevo servicio. Solo ADMIN. */
     @PostMapping("/crear")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('servicio.create')")
     public ResponseEntity<ServicioDto> crear(@RequestBody ServicioDto dto) {
         return ResponseEntity.ok(servicioService.crear(dto));
     }
 
     /** Actualiza un servicio. Solo ADMIN. */
     @PutMapping("/actualizar/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('servicio.update')")
     public ResponseEntity<ServicioDto> actualizar(@PathVariable Long id, @RequestBody ServicioDto dto) {
         return ResponseEntity.ok(servicioService.actualizar(id, dto));
     }
 
     /** Desactiva un servicio (soft-delete). Solo ADMIN. */
     @PatchMapping("/desactivar/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('servicio.update')")
     public ResponseEntity<Map<String, String>> desactivar(@PathVariable Long id) {
         servicioService.desactivar(id);
         return ResponseEntity.ok(Map.of("mensaje", "Servicio desactivado correctamente"));
@@ -64,7 +66,7 @@ public class ServicioController {
 
     /** Elimina definitivamente un servicio. Solo ADMIN. */
     @DeleteMapping("/eliminar/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('servicio.delete')")
     public ResponseEntity<Map<String, String>> eliminar(@PathVariable Long id) {
         servicioService.eliminar(id);
         return ResponseEntity.ok(Map.of("mensaje", "Servicio eliminado correctamente"));

@@ -19,11 +19,13 @@ public class MarcaElectrodomesticoController {
     private MarcaElectrodomesticoService service;
 
     @GetMapping("/listar")
+    @PreAuthorize("hasAuthority('marcas.read')")
     public ResponseEntity<List<MarcaElectrodomesticoDto>> listar() {
         return ResponseEntity.ok(service.listarTodas());
     }
 
     @PostMapping("/crear")
+    @PreAuthorize("hasAuthority('marcas.create')")
     public ResponseEntity<?> crear(@RequestBody MarcaElectrodomesticoDto dto) {
         try {
             MarcaElectrodomesticoDto created = service.crear(dto);
@@ -34,6 +36,7 @@ public class MarcaElectrodomesticoController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('marcas.update')")
     public ResponseEntity<?> actualizar(@PathVariable Long id, @RequestBody MarcaElectrodomesticoDto dto) {
         try {
             MarcaElectrodomesticoDto updated = service.actualizar(id, dto);
@@ -44,6 +47,7 @@ public class MarcaElectrodomesticoController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('marcas.delete')")
     public ResponseEntity<?> eliminar(@PathVariable Long id) {
         try {
             service.eliminar(id);

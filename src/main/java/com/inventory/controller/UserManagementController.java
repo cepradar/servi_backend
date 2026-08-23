@@ -21,7 +21,6 @@ import org.slf4j.LoggerFactory;
 
 @RestController
 @RequestMapping("/api/users")
-@PreAuthorize("hasRole('ADMIN')")
 public class UserManagementController {
 
     private static final Logger logger = LoggerFactory.getLogger(UserManagementController.class);
@@ -35,6 +34,7 @@ public class UserManagementController {
     @Autowired
     private SedeService sedeService;
 
+    @PreAuthorize("hasAuthority('users.read')")
     @GetMapping
     public ResponseEntity<List<UserDto>> getAllUsers() {
         try {
@@ -47,6 +47,7 @@ public class UserManagementController {
     }
 
     @GetMapping("/roles/available")
+    @PreAuthorize("hasAuthority('users.read')")
     public ResponseEntity<List<Rol>> getAvailableRoles() {
         try {
             List<Rol> roles = roleRepository.findAll();
@@ -58,7 +59,7 @@ public class UserManagementController {
     }
 
     @GetMapping("/technicians")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
+    @PreAuthorize("hasAuthority('users.read')")
     public ResponseEntity<List<UserDto>> getTechnicians() {
         try {
             List<UserDto> technicians = userService.obtenerTecnicos();
@@ -68,7 +69,7 @@ public class UserManagementController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
-
+    @PreAuthorize("hasAuthority('users.read')")
     @GetMapping("/{username}")
     public ResponseEntity<UserDto> getUserByUsername(@PathVariable String username) {
         try {
@@ -83,6 +84,7 @@ public class UserManagementController {
         }
     }
 
+    @PreAuthorize("hasAuthority('users.create')")
     @PostMapping
     public ResponseEntity<UserDto> createUser(@RequestBody UserDto userDto) {
         try {
@@ -109,7 +111,7 @@ public class UserManagementController {
             
             userService.saveUser(createdUser);
             
-            logger.info("Usuario creado exitosamente: {}", userDto.getUsername());
+            logger.debug("Usuario creado exitosamente: {}", userDto.getUsername());
             return ResponseEntity.status(HttpStatus.CREATED).body(new UserDto(createdUser));
         } catch (Exception e) {
             logger.error("Error al crear usuario: {}", e.getMessage());
@@ -117,11 +119,12 @@ public class UserManagementController {
         }
     }
 
+    @PreAuthorize("hasAuthority('users.update')")
     @PutMapping("/{username}")
     public ResponseEntity<UserDto> updateUser(@PathVariable String username, @RequestBody UserDto userDto) {
         try {
             User updatedUser = userService.updateUser(username, userDto);
-            logger.info("Usuario actualizado exitosamente: {}", username);
+            logger.debug("Usuario actualizado exitosamente: {}", username);
             return ResponseEntity.ok(new UserDto(updatedUser));
         } catch (IllegalArgumentException e) {
             logger.error("Usuario no encontrado: {}", username);
@@ -132,11 +135,12 @@ public class UserManagementController {
         }
     }
 
+    @PreAuthorize("hasAuthority('users.delete')")
     @DeleteMapping("/{username}")
     public ResponseEntity<Void> deleteUser(@PathVariable String username) {
         try {
             userService.deleteUser(username);
-            logger.info("Usuario eliminado exitosamente: {}", username);
+            logger.debug("Usuario eliminado exitosamente: {}", username);
             return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException e) {
             logger.error("Usuario no encontrado: {}", username);
@@ -149,6 +153,7 @@ public class UserManagementController {
 
     // ── Gestión de sedes por usuario ─────────────────────────────────────────
 
+    @PreAuthorize("hasAuthority('users.read')")
     @GetMapping("/{username}/sedes")
     public ResponseEntity<?> getSedesUsuario(@PathVariable String username) {
         try {
@@ -160,6 +165,7 @@ public class UserManagementController {
         }
     }
 
+    @PreAuthorize("hasAuthority('users.update')")
     @PostMapping("/{username}/sedes/{codigoSede}")
     public ResponseEntity<?> asignarSedeAUsuario(@PathVariable String username,
                                                   @PathVariable String codigoSede) {
@@ -176,6 +182,7 @@ public class UserManagementController {
         }
     }
 
+    @PreAuthorize("hasAuthority('users.update')")
     @DeleteMapping("/{username}/sedes/{codigoSede}")
     public ResponseEntity<?> removerSedeDeUsuario(@PathVariable String username,
                                                    @PathVariable String codigoSede) {

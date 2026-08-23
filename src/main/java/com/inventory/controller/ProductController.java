@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ public class ProductController {
     private CategoriaDeProductosService categoryService;
 
     @PostMapping("/agregar")
+    @PreAuthorize("hasAuthority('products.create')")
     public ResponseEntity<?> agregarProducto(@RequestBody ProductDto productDto) {
         try {
             // Convertimos el DTO a la entidad correspondiente para la creación
@@ -58,12 +60,14 @@ public class ProductController {
      */
 
     @GetMapping("/listar")
+    @PreAuthorize("hasAuthority('products.read')")
     public ResponseEntity<List<ProductDto>> obtenerProductos() {
         List<ProductDto> productosDTO = productService.obtenerProductos();
         return ResponseEntity.ok(productosDTO);
     }
 
     @PutMapping("/actualizar/{id}")
+    @PreAuthorize("hasAuthority('products.update')")
     public ResponseEntity<ProductDto> actualizarProducto(
             @PathVariable String id,
             @RequestBody ProductDto productosDto) {
@@ -93,6 +97,7 @@ public class ProductController {
     }
 
     @DeleteMapping("/eliminar")
+    @PreAuthorize("hasAuthority('products.delete')")
     public ResponseEntity<Void> eliminarProducto(@RequestBody ProductDto productoDto) {
         try {
             productService.eliminarProducto(productoDto);
@@ -103,6 +108,7 @@ public class ProductController {
     }
 
     @DeleteMapping("/eliminar/{id}")
+    @PreAuthorize("hasAuthority('products.delete')")
     public ResponseEntity<Void> eliminarProductoPorId(@PathVariable String id) {
         try {
             productService.eliminarProductoPorId(id);

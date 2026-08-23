@@ -4,6 +4,7 @@ import com.inventory.model.ConfiguracionGlobal;
 import com.inventory.repository.ConfiguracionGlobalRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,11 +19,13 @@ public class ConfiguracionGlobalController {
     private ConfiguracionGlobalRepository configuracionGlobalRepository;
 
     @GetMapping("/listar")
+    @PreAuthorize("hasAuthority('configuracion.read')")
     public ResponseEntity<List<ConfiguracionGlobal>> listar() {
         return ResponseEntity.ok(configuracionGlobalRepository.findAll());
     }
 
     @GetMapping("/{clave}")
+    @PreAuthorize("hasAuthority('configuracion.read')")
     public ResponseEntity<ConfiguracionGlobal> obtener(@PathVariable String clave) {
         return configuracionGlobalRepository.findById(clave)
                 .map(ResponseEntity::ok)
@@ -30,6 +33,7 @@ public class ConfiguracionGlobalController {
     }
 
     @PutMapping("/{clave}")
+    @PreAuthorize("hasAuthority('configuracion.update')")
     public ResponseEntity<ConfiguracionGlobal> actualizar(
             @PathVariable String clave,
             @RequestBody Map<String, String> body,
@@ -51,6 +55,7 @@ public class ConfiguracionGlobalController {
     }
 
     @PostMapping("/crear")
+    @PreAuthorize("hasAuthority('configuracion.create')")
     public ResponseEntity<ConfiguracionGlobal> crear(@RequestBody ConfiguracionGlobal dto, Authentication auth) {
         if (dto.getClave() == null || dto.getClave().isBlank()) {
             return ResponseEntity.badRequest().build();
@@ -60,6 +65,7 @@ public class ConfiguracionGlobalController {
     }
 
     @DeleteMapping("/{clave}")
+    @PreAuthorize("hasAuthority('configuracion.delete')")
     public ResponseEntity<Void> eliminar(@PathVariable String clave) {
         if (!configuracionGlobalRepository.existsById(clave)) {
             return ResponseEntity.notFound().build();

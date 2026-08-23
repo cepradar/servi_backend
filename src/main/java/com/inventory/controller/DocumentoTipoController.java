@@ -18,11 +18,13 @@ public class DocumentoTipoController {
     private DocumentoTipoRepository repository;
 
     @GetMapping
+    @PreAuthorize("hasAuthority('documento-tipos.read')")
     public ResponseEntity<List<DocumentoTipo>> listar() {
         return ResponseEntity.ok(repository.findAll());
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('documento-tipos.create')")
     public ResponseEntity<?> crear(@RequestBody DocumentoTipo dto) {
         if (dto.getId() == null || dto.getId().isBlank()) {
             return ResponseEntity.badRequest().body("El campo 'id' es requerido");
@@ -38,6 +40,7 @@ public class DocumentoTipoController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('documento-tipos.update')")
     public ResponseEntity<?> actualizar(@PathVariable String id, @RequestBody DocumentoTipo dto) {
         return repository.findById(id).map(existing -> {
             if (dto.getName() != null) existing.setName(dto.getName());
@@ -47,6 +50,7 @@ public class DocumentoTipoController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('documento-tipos.delete')")
     public ResponseEntity<?> eliminar(@PathVariable String id) {
         if (!repository.existsById(id)) return ResponseEntity.notFound().build();
         repository.deleteById(id);
