@@ -22,6 +22,12 @@ public interface VentaDetalleRepository extends JpaRepository<VentaDetalle, Long
     @Query("SELECT vd FROM VentaDetalle vd WHERE vd.product.id = :productId")
     List<VentaDetalle> findByProductoId(@Param("productId") String productId);
 
+    /**
+     * Devuelve los top N productos por cantidad vendida (product_id, total_cantidad)
+     */
+    @Query(value = "SELECT vd.product_id as productId, SUM(vd.cantidad) as totalCantidad FROM venta_detalle vd GROUP BY vd.product_id ORDER BY totalCantidad DESC LIMIT :limit", nativeQuery = true)
+    List<Object[]> findTopProductsNative(@Param("limit") int limit);
+
     // Buscar detalles por id de venta
     @Query("SELECT vd FROM VentaDetalle vd WHERE vd.venta.id = :ventaId")
     List<VentaDetalle> findByVentaId(@Param("ventaId") Long ventaId);

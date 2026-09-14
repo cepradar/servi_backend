@@ -97,6 +97,8 @@ public class PermisosInitializer implements CommandLineRunner {
             // config — permisos por rol
             new String[] { "config.roles.read", "Ver permisos por rol", "config", "roles", "read" },
             new String[] { "config.roles.write", "Gestionar permisos por rol", "config", "roles", "write" },
+            // permiso para leer el catálogo de permisos (necesario para /api/permissions/me)
+            new String[] { "permissions.read", "Ver catálogo de permisos", "config", "permissions", "read" },
             // config — empresa
             new String[] { "config.company.read", "Ver configuración empresa", "config", "company", "read" },
             new String[] { "config.company.write", "Editar configuración empresa", "config", "company", "write" },

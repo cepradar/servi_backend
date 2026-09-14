@@ -29,7 +29,7 @@ public class VentasController {
      * TECNICO sólo puede registrar ventas sobre órdenes que tiene asignadas.
      */
     @PostMapping("/registrar")
-    @PreAuthorize("hasAuthority('venta.create')")
+    @PreAuthorize("hasAuthority('sales.create')")
     public ResponseEntity<VentaDto> registrarVenta(@RequestBody VentaRegistroDto registroDto, Authentication auth) {
         // Username siempre se toma del JWT — nunca del cuerpo de la petición
         registroDto.setUsuarioUsername(auth.getName());
@@ -46,7 +46,7 @@ public class VentasController {
      * Lista ventas. ADMIN ve todas; TECNICO solo ve las ventas que registró él.
      */
     @GetMapping("/listar")
-    @PreAuthorize("hasAuthority('venta.read')")
+    @PreAuthorize("hasAuthority('sales.read')")
     public ResponseEntity<List<VentaDto>> obtenerTodasVentas(Authentication auth) {
         boolean isTecnico = auth.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_TECNICO"));
@@ -60,7 +60,7 @@ public class VentasController {
      * Obtiene ventas de un producto específico
      */
     @GetMapping("/producto/{productId}")
-    @PreAuthorize("hasAuthority('venta.read')")
+    @PreAuthorize("hasAuthority('sales.read')")
     public ResponseEntity<List<VentaDto>> obtenerVentasProducto(@PathVariable String productId) {
         List<VentaDto> ventas = ventasService.obtenerVentasProducto(productId);
         return ResponseEntity.ok(ventas);
@@ -70,7 +70,7 @@ public class VentasController {
      * Ventas por usuario. TECNICO solo puede consultar sus propias ventas.
      */
     @GetMapping("/usuario/{usuarioUsername}")
-    @PreAuthorize("hasAuthority('venta.read')")
+    @PreAuthorize("hasAuthority('sales.read')")
     public ResponseEntity<List<VentaDto>> obtenerVentasUsuario(@PathVariable String usuarioUsername,
             Authentication auth) {
         boolean isTecnico = auth.getAuthorities().stream()
@@ -85,7 +85,7 @@ public class VentasController {
      * Obtiene ventas en un rango de fechas
      */
     @GetMapping("/rango")
-    @PreAuthorize("hasAuthority('venta.read')")
+    @PreAuthorize("hasAuthority('sales.read')")
     public ResponseEntity<List<VentaDto>> obtenerVentasEnRango(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaInicio,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaFin) {
@@ -97,7 +97,7 @@ public class VentasController {
      * Obtiene ventas por nombre de comprador
      */
     @GetMapping("/comprador/{nombreComprador}")
-    @PreAuthorize("hasAuthority('venta.read')")
+    @PreAuthorize("hasAuthority('sales.read')")
     public ResponseEntity<List<VentaDto>> obtenerVentasPorComprador(@PathVariable String nombreComprador) {
         List<VentaDto> ventas = ventasService.obtenerVentasPorComprador(nombreComprador);
         return ResponseEntity.ok(ventas);
@@ -107,7 +107,7 @@ public class VentasController {
      * Obtiene una venta por ID. TECNICO solo puede ver ventas propias.
      */
     @GetMapping("/{ventaId}")
-    @PreAuthorize("hasAuthority('venta.read')")
+    @PreAuthorize("hasAuthority('sales.read')")
     public ResponseEntity<VentaDto> obtenerVentaPorId(@PathVariable String ventaId, Authentication auth) {
         VentaDto venta = ventasService.obtenerVentaPorId(ventaId);
         boolean isTecnico = auth.getAuthorities().stream()
@@ -123,7 +123,7 @@ public class VentasController {
      * Obtiene el total de ventas en un rango de fechas
      */
     @GetMapping("/total/rango")
-    @PreAuthorize("hasAuthority('venta.read')")
+    @PreAuthorize("hasAuthority('sales.read')")
     public ResponseEntity<Map<String, BigDecimal>> obtenerTotalVentasEnRango(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaInicio,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaFin) {
@@ -141,7 +141,7 @@ public class VentasController {
      * - TECNICO solo puede consultar órdenes asignadas a él
      */
     @GetMapping("/orden/{ordenId}")
-    @PreAuthorize("hasAuthority('venta.read')")
+    @PreAuthorize("hasAuthority('sales.read')")
     public ResponseEntity<List<VentaDto>> obtenerVentasPorOrden(
             @PathVariable String ordenId,
             Authentication auth) {

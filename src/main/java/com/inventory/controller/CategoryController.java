@@ -25,14 +25,14 @@ public class CategoryController {
 
     // Obtener todas las categorías
     @GetMapping("/listarCategoria")
-    @PreAuthorize("hasAuthority('categorias.read')")
+    @PreAuthorize("hasAuthority('config.product-cat.read')")
     public ResponseEntity<List<CategoryProductDto>> obtenerCategorias() {
         return ResponseEntity.ok(categoryService.obtenerCategorias());
     }
 
     // Crear una nueva categoría
     @PostMapping("/crearCategoria")
-    @PreAuthorize("hasAuthority('categorias.create')")
+    @PreAuthorize("hasAuthority('config.product-cat.create')")
     public ResponseEntity<CategoryProductDto> crearCategoria(@RequestBody CategoryProductDto category) {
         try {
              // Convertimos el DTO a la entidad correspondiente para la creación
@@ -50,7 +50,7 @@ public class CategoryController {
 
      // Editar una categoría
      @PutMapping("/editarCategoria/{id}")
-     @PreAuthorize("hasAuthority('categorias.update')")
+    @PreAuthorize("hasAuthority('config.product-cat.update')")
      public ResponseEntity<CategoryProductDto> editarCategoria(@PathVariable String id, @RequestBody CategoryProductDto categoriaDto) {
          // Buscar la categoría por ID
          Optional<CategoryProductDto> categoriaExistente = categoryService.obtenerCategoriaPorNombre(categoriaDto.getName());
@@ -74,7 +74,7 @@ public class CategoryController {
 
     // Eliminar una categoría (legacy — usa body)
     @DeleteMapping("/eliminarCategoria/{id}")
-    @PreAuthorize("hasAuthority('categorias.delete')")
+    @PreAuthorize("hasAuthority('config.product-cat.delete')")
     public ResponseEntity<Void> eliminarCategoria(@PathVariable String id, @RequestBody CategoryProductDto categoriaDto) {
         try {
             categoryService.eliminarCategoria(categoriaDto);
@@ -87,7 +87,7 @@ public class CategoryController {
     // ── Endpoints estándar REST ──────────────────────────────────────────────
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('categorias.update')")
+    @PreAuthorize("hasAuthority('config.product-cat.update')")
     public ResponseEntity<CategoryProductDto> actualizar(@PathVariable String id, @RequestBody CategoryProductDto dto) {
         return categoryProductRepository.findById(id).map(existing -> {
             if (dto.getName() != null) existing.setName(dto.getName());
@@ -98,7 +98,7 @@ public class CategoryController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('categorias.delete')")
+    @PreAuthorize("hasAuthority('config.product-cat.delete')")
     public ResponseEntity<Void> eliminar(@PathVariable String id) {
         if (!categoryProductRepository.existsById(id)) {
             return ResponseEntity.notFound().build();

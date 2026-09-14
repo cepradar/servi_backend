@@ -44,7 +44,7 @@ public class OrdenDeServicioController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('orders.update')")
+    @PreAuthorize("hasAnyAuthority('orders.assign_tech','orders.update')")
     public ResponseEntity<?> actualizar(@PathVariable String id, @RequestBody OrdenDeServicioDto dto) {
         try {
             OrdenDeServicioDto updated = service.actualizarServicio(id, dto);
@@ -55,7 +55,7 @@ public class OrdenDeServicioController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('orders.read')")
+    @PreAuthorize("hasAnyAuthority('orders.pdf','orders.read')")
     public ResponseEntity<?> obtener(@PathVariable String id) {
         try {
             OrdenDeServicioDto dto = service.obtenerServicioPorId(id);

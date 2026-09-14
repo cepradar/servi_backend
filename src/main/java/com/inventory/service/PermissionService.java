@@ -39,6 +39,20 @@ public class PermissionService {
     @Autowired
     private PermissionAuditLogRepository auditLogRepository;
 
+        // Cache de permisos por rol para reducir consultas a la BD.
+        // La clave es el nombre del rol; el valor guarda la lista de códigos y la versión.
+        private final java.util.concurrent.ConcurrentHashMap<String, CachedPermissions> permissionsCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+        private static class CachedPermissions {
+                final java.util.List<String> codes;
+                final Long version;
+
+                CachedPermissions(java.util.List<String> codes, Long version) {
+                        this.codes = codes;
+                        this.version = version;
+                }
+        }
+
     public boolean hasPermission(
             Authentication authentication,
             String permissionCode) {
@@ -113,7 +127,20 @@ public class PermissionService {
      * Solo códigos de los permisos activos para un rol (para el JWT / frontend).
      */
     public List<String> getActivePermissionCodes(String roleName) {
-        return rolePermissionRepository.findActivePermissionCodesByRoleName(roleName);
+                if (roleName == null) return java.util.Collections.emptyList();
+
+                // Consultar versión del rol para validar cache
+                Rol rol = rolesRepository.findByName(roleName);
+                Long currentVersion = rol == null ? null : rol.getPermissionsVersion();
+
+                CachedPermissions cached = permissionsCache.get(roleName);
+                if (cached != null && java.util.Objects.equals(cached.version, currentVersion)) {
+                        return cached.codes;
+                }
+
+                java.util.List<String> codes = rolePermissionRepository.findActivePermissionCodesByRoleName(roleName);
+                permissionsCache.put(roleName, new CachedPermissions(codes == null ? java.util.List.of() : codes, currentVersion));
+                return codes == null ? java.util.List.of() : codes;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -286,16 +313,10 @@ public Collection<? extends GrantedAuthority> getAuthoritiesForRole(
     if (permissionCodes != null) {
 
         permissionCodes.stream()
-                .filter(
-                        Objects::nonNull
-                )
+                .filter(Objects::nonNull)
                 .map(String::trim)
-                .filter(
-                        code -> !code.isBlank()
-                )
-                .forEach(
-                        authorityNames::add
-                );
+                .filter(code -> !code.isBlank())
+                .forEach(authorityNames::add);
     }
 
     return authorityNames.stream()
@@ -306,4 +327,10 @@ public Collection<? extends GrantedAuthority> getAuthoritiesForRole(
                     Collectors.toList()
             );
 }
+
+    /**
+     * Genera variantes "alias" en español de un código de permiso.
+     * Ejemplos: clients.read -> clientes.read, config.company.read -> sede.read
+     */
+    // No aliases: permissions are handled in English only. Frontend handles translations.
 }

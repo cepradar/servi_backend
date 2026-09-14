@@ -24,6 +24,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 
 @RestController
 @RequestMapping("/auth")
@@ -39,6 +40,11 @@ public class UserController {
 
     @Autowired
     private JwtUtil jwtUtil;
+    @Autowired
+    private com.inventory.service.PermissionService permissionService;
+
+    @Value("${app.allowDebugToken:false}")
+    private boolean allowDebugToken;
 
     @PostMapping("/register")
     public User registerUser(@RequestBody RegisterRequest registerRequest) {
@@ -134,8 +140,9 @@ public class UserController {
         // Obtener el rol del usuario autenticado
         String role = user.get().getRole(); // UserDto.getRole() ya devuelve un String
 
-        // Generar token JWT para el usuario autenticado
-        String token = jwtUtil.generateToken(user.get().getUsername(), role);
+        // Obtener permisos activos del rol y generar token JWT que los incluya
+        java.util.List<String> perms = permissionService.getActivePermissionCodes(role);
+        String token = jwtUtil.generateToken(user.get().getUsername(), role, perms);
 
         // Log del token generado
         logger.info("Token generado para el usuario {}: {}", user.get().getUsername(), token);
@@ -225,6 +232,34 @@ public class UserController {
         Map<String, String> response = new HashMap<>();
         response.put("message", "Sesión cerrada correctamente");
         return response;
+    }
+
+    @PostMapping("/debug-token")
+    public ResponseEntity<?> debugToken(@RequestHeader(value = "Authorization", required = false) String authHeader,
+                                        @RequestBody(required = false) Map<String, String> body) {
+        if (!allowDebugToken) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Endpoint disabled"));
+        }
+
+        String token = null;
+        if (body != null && body.get("token") != null) token = body.get("token");
+        if (token == null && authHeader != null && authHeader.startsWith("Bearer ")) token = authHeader.substring(7);
+        if (token == null) return ResponseEntity.badRequest().body(Map.of("error", "No token provided"));
+
+        try {
+            String subject = jwtUtil.extractUsername(token);
+            String role = jwtUtil.extractRoles(token);
+            boolean expired = jwtUtil.isTokenExpired(token);
+            java.util.List<String> perms = jwtUtil.extractPermissions(token);
+            return ResponseEntity.ok(Map.of(
+                    "subject", subject,
+                    "role", role,
+                    "perms", perms,
+                    "expired", expired
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     private Map<String, String> buildAuthResponse(UserDto user, String token, String message) {

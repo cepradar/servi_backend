@@ -33,7 +33,9 @@ public class Permisos {
     private String actionKey;
 
     /** Mostrar en el panel de permisos de la UI */
-    @Column(name = "ui_visible", nullable = false)
+    // La columna `ui_visible` fue retirada de la base de datos.
+    // Mantener un campo transitorio para compatibilidad en DTOs y código existente.
+    @Transient
     private Boolean uiVisible = true;
 
     /** Permiso sensible (requiere confirmación extra en UI) */

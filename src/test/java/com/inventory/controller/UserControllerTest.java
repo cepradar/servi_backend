@@ -4,6 +4,7 @@ import com.inventory.dto.LoginRequest;
 import com.inventory.dto.UserDto;
 import com.inventory.model.Rol;
 import com.inventory.model.User;
+import com.inventory.service.PermissionService;
 import com.inventory.service.UsuarioService;
 import com.inventory.util.JwtUtil;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,10 +33,12 @@ class UserControllerTest {
         UsuarioService usuarioService = mock(UsuarioService.class);
         AuthenticationManager authenticationManager = mock(AuthenticationManager.class);
         JwtUtil jwtUtil = mock(JwtUtil.class);
+        PermissionService permissionService = mock(PermissionService.class);
 
         ReflectionTestUtils.setField(controller, "userService", usuarioService);
         ReflectionTestUtils.setField(controller, "authenticationManager", authenticationManager);
         ReflectionTestUtils.setField(controller, "jwtUtil", jwtUtil);
+        ReflectionTestUtils.setField(controller, "permissionService", permissionService);
 
         User user = new User();
         user.setUsername("TECNICO");
@@ -46,7 +49,10 @@ class UserControllerTest {
 
         when(authenticationManager.authenticate(any())).thenReturn(null);
         when(usuarioService.findByUsername("TECNICO")).thenReturn(Optional.of(new UserDto(user)));
-        when(jwtUtil.generateToken("TECNICO", "TECNICO")).thenReturn("jwt-token");
+        when(permissionService.getActivePermissionCodes("TECNICO"))
+                .thenReturn(java.util.List.of("orders.read"));
+        when(jwtUtil.generateToken("TECNICO", "TECNICO", java.util.List.of("orders.read")))
+                .thenReturn("jwt-token");
 
         LoginRequest request = new LoginRequest();
         request.setUsername("TECNICO");

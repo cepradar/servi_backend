@@ -24,7 +24,6 @@ public class CompanyController {
      * Obtener información de la empresa (principal)
      */
     @GetMapping("/info")
-    @PreAuthorize("hasAuthority('company.read')")
     public ResponseEntity<CompanyDto> getCompanyInfo() {
         return companyService.getCompanyInfo()
                 .map(ResponseEntity::ok)

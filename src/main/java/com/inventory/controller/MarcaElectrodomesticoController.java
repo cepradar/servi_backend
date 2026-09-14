@@ -12,20 +12,19 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/marcas-electrodomestico")
-@PreAuthorize("hasRole('ADMIN')")
 public class MarcaElectrodomesticoController {
 
     @Autowired
     private MarcaElectrodomesticoService service;
 
     @GetMapping("/listar")
-    @PreAuthorize("hasAuthority('marcas.read')")
+    @PreAuthorize("hasAnyAuthority('config.appliance-cat.read','clients.read','orders.read','services.read','marcas.read')")
     public ResponseEntity<List<MarcaElectrodomesticoDto>> listar() {
         return ResponseEntity.ok(service.listarTodas());
     }
 
     @PostMapping("/crear")
-    @PreAuthorize("hasAuthority('marcas.create')")
+    @PreAuthorize("hasAnyAuthority('config.appliance-cat.create','marcas.create')")
     public ResponseEntity<?> crear(@RequestBody MarcaElectrodomesticoDto dto) {
         try {
             MarcaElectrodomesticoDto created = service.crear(dto);
@@ -36,7 +35,7 @@ public class MarcaElectrodomesticoController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('marcas.update')")
+    @PreAuthorize("hasAnyAuthority('config.appliance-cat.update','marcas.update')")
     public ResponseEntity<?> actualizar(@PathVariable Long id, @RequestBody MarcaElectrodomesticoDto dto) {
         try {
             MarcaElectrodomesticoDto updated = service.actualizar(id, dto);
@@ -47,7 +46,7 @@ public class MarcaElectrodomesticoController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('marcas.delete')")
+    @PreAuthorize("hasAnyAuthority('config.appliance-cat.delete','marcas.delete')")
     public ResponseEntity<?> eliminar(@PathVariable Long id) {
         try {
             service.eliminar(id);

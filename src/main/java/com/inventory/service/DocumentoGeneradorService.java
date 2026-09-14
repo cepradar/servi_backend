@@ -97,6 +97,8 @@ public class DocumentoGeneradorService {
                 ReportTemplate.TipoDocumento.ORDEN_SERVICIO);
 
         Map<String, Object> params = buildOrdenParams(orden, empresa);
+        log.debug("Parámetros para orden {}: DIAGNOSTICO='{}', SOLUCION='{}'",
+            ordenId, orden.getDiagnostico(), orden.getSolucion());
         return jasperService.exportToPdf(report, params, new JREmptyDataSource(1));
     }
 
@@ -217,10 +219,64 @@ public class DocumentoGeneradorService {
         p.put("EQUIPO_SERIE",       "");
         // Servicio
         p.put("TIPO_SERVICIO",         nvl(orden.getTipoServicio()));
-        p.put("DESCRIPCION_PROBLEMA",  nvl(orden.getDescripcionProblema()));
-        p.put("DIAGNOSTICO",           nvl(orden.getDiagnostico()));
-        p.put("SOLUCION",              nvl(orden.getSolucion()));
-        p.put("PARTES_CAMBIADAS",      nvl(orden.getPartesCambiadas()));
+        p.put("DESCRIPCION_PROBLEMA",  nvl(trim(orden.getDescripcionProblema())));
+
+        // Construir DIAGNOSTICO a partir de los detalles (observaciones) si existen,
+        // si no, usar el campo a nivel de orden.
+        String diagFromDetails = null;
+        if (orden.getDetalles() != null && !orden.getDetalles().isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            orden.getDetalles().forEach(d -> {
+                if (d != null && d.getObservaciones() != null && !d.getObservaciones().isBlank()) {
+                    if (sb.length() > 0) sb.append("\n");
+                    sb.append(d.getObservaciones().trim());
+                }
+            });
+            diagFromDetails = sb.length() > 0 ? sb.toString() : null;
+        }
+        String diagnosticoFinal = diagFromDetails != null ? diagFromDetails : trim(orden.getDiagnostico());
+        p.put("DIAGNOSTICO", nvl(diagnosticoFinal));
+
+        // Construir SOLUCION a partir de los detalles (cierreTecnico) si existen,
+        // si no, usar el campo a nivel de orden.
+        String solFromDetails = null;
+        if (orden.getDetalles() != null && !orden.getDetalles().isEmpty()) {
+            StringBuilder sb2 = new StringBuilder();
+            orden.getDetalles().forEach(d -> {
+                if (d != null && d.getCierreTecnico() != null && !d.getCierreTecnico().isBlank()) {
+                    if (sb2.length() > 0) sb2.append("\n");
+                    sb2.append(d.getCierreTecnico().trim());
+                }
+            });
+            solFromDetails = sb2.length() > 0 ? sb2.toString() : null;
+        }
+        String solucionFinal = solFromDetails != null ? solFromDetails : trim(orden.getSolucion());
+        p.put("SOLUCION", nvl(solucionFinal));
+
+        // Si existen ventas relacionadas con la orden, usar los nombres de productos
+        // en los detalles de venta como 'partes cambiadas'. Si no, usar el campo de la orden.
+        String partesFromVentas = null;
+        try {
+            if (orden.getId() != null) {
+                List<VentaDto> ventas = ventasService.obtenerVentasPorOrden(orden.getId());
+                java.util.Set<String> nombres = new java.util.LinkedHashSet<>();
+                for (VentaDto v : ventas) {
+                    if (v == null || v.getDetalles() == null) continue;
+                    for (VentaDetalleDto vd : v.getDetalles()) {
+                        if (vd != null && vd.getProductNombre() != null && !vd.getProductNombre().isBlank()) {
+                            nombres.add(vd.getProductNombre().trim());
+                        }
+                    }
+                }
+                if (!nombres.isEmpty()) {
+                    partesFromVentas = String.join(", ", nombres);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("No se pudieron obtener ventas para orden {}: {}", orden.getId(), e.getMessage());
+        }
+
+        p.put("PARTES_CAMBIADAS",      nvl(partesFromVentas != null ? partesFromVentas : trim(orden.getPartesCambiadas())));
         p.put("COSTO_SERVICIO",        formatMonto(orden.getCostoServicio()));
         p.put("TOTAL_COSTO",           formatMonto(orden.getTotalCosto()));
         p.put("OBSERVACIONES",         nvl(orden.getObservaciones()));
@@ -228,6 +284,10 @@ public class DocumentoGeneradorService {
         p.put("TECNICO_NOMBRE",        nvl(orden.getTecnicoAsignadoNombre()));
         p.put("RECEPCIONISTA_NOMBRE",  nvl(orden.getUsuarioNombre()));
         return p;
+    }
+
+    private String trim(String s) {
+        return s != null ? s.trim() : null;
     }
 
     // ═══════════════════════════════════════════════════════════════════════════

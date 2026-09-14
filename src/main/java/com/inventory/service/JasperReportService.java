@@ -119,6 +119,13 @@ public class JasperReportService {
      */
     public byte[] exportToPdf(JasperReport report, Map<String, Object> parameters,
                                JRDataSource dataSource) throws JRException {
+        if (log.isDebugEnabled()) {
+            Object diag = parameters != null ? parameters.get("DIAGNOSTICO") : null;
+            Object sol = parameters != null ? parameters.get("SOLUCION") : null;
+            log.debug("Exportando PDF — parámetros: DIAGNOSTICO='{}' (len={}), SOLUCION='{}' (len={})",
+                    diag, diag != null ? diag.toString().length() : 0,
+                    sol, sol != null ? sol.toString().length() : 0);
+        }
         JasperPrint print = JasperFillManager.fillReport(report, parameters, dataSource);
         return JasperExportManager.exportReportToPdf(print);
     }

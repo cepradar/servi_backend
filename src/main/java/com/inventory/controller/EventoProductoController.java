@@ -25,7 +25,7 @@ public class EventoProductoController {
     }
 
     @GetMapping("/producto/{id}")
-    @PreAuthorize("hasAuthority('eventos.read')")
+    @PreAuthorize("hasAnyAuthority('audit.read','auditoria.read','eventos.read')")
     public List<EventoProducto> eventosPorProducto(@PathVariable String id) {
         return service.obtenerEventosPorProducto(id);
     }

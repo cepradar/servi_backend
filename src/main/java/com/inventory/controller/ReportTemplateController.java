@@ -31,7 +31,7 @@ public class ReportTemplateController {
      * Lista todas las plantillas de reportes.
      */
     @GetMapping
-    @PreAuthorize("hasAuthority('report_template_list')")
+    @PreAuthorize("hasAnyAuthority('reports.read','report_template_list')")
     public ResponseEntity<List<ReportTemplateDto>> listar() {
         return ResponseEntity.ok(reportTemplateService.listarTodos());
     }
@@ -40,7 +40,7 @@ public class ReportTemplateController {
      * Obtiene una plantilla por ID.
      */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('report_template_read')")
+    @PreAuthorize("hasAnyAuthority('reports.read','report_template_read')")
     public ResponseEntity<ReportTemplateDto> obtener(@PathVariable Long id) {
         return ResponseEntity.ok(reportTemplateService.obtenerPorId(id));
     }
@@ -50,7 +50,7 @@ public class ReportTemplateController {
      * Soporta los campos nuevos de módulo y tipoDocumento.
      */
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAuthority('report_template_create')")
+    @PreAuthorize("hasAnyAuthority('reports.upload','report_template_create')")
     public ResponseEntity<ReportTemplateDto> subir(
             @RequestParam("nombre") String nombre,
             @RequestParam(value = "tipoReporte", required = false) String tipoReporte,
@@ -75,7 +75,7 @@ public class ReportTemplateController {
      * Descarga el archivo .jrxml de una plantilla.
      */
     @GetMapping("/{id}/download/jrxml")
-    @PreAuthorize("hasAuthority('report_template_download')")
+    @PreAuthorize("hasAnyAuthority('reports.download','report_template_download')")
     public ResponseEntity<byte[]> descargarJrxml(@PathVariable Long id) {
         try {
             byte[] bytes = reportTemplateService.descargarJrxml(id);
@@ -97,7 +97,7 @@ public class ReportTemplateController {
      * Descarga el archivo .jasper precompilado de una plantilla.
      */
     @GetMapping("/{id}/download/jasper")
-    @PreAuthorize("hasAuthority('report_template_download')")
+    @PreAuthorize("hasAnyAuthority('reports.download','report_template_download')")
     public ResponseEntity<byte[]> descargarJasper(@PathVariable Long id) {
         try {
             byte[] bytes = reportTemplateService.descargarJasper(id);
@@ -119,7 +119,7 @@ public class ReportTemplateController {
      * Genera una vista previa PDF con datos de muestra.
      */
     @GetMapping("/{id}/preview")
-    @PreAuthorize("hasAuthority('report_template_preview')")
+    @PreAuthorize("hasAnyAuthority('reports.preview','report_template_preview')")
     public ResponseEntity<byte[]> preview(@PathVariable Long id) {
         try {
             byte[] pdfBytes = reportTemplateService.previewPlantilla(id);
@@ -138,7 +138,7 @@ public class ReportTemplateController {
      * Actualiza metadata de una plantilla (nombre, descripción, tipo).
      */
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('report_template_update')")
+    @PreAuthorize("hasAnyAuthority('reports.update','report_template_update')")
     public ResponseEntity<ReportTemplateDto> actualizar(@PathVariable Long id,
                                                          @RequestBody ReportTemplateDto dto) {
         try {
@@ -152,7 +152,7 @@ public class ReportTemplateController {
      * Activa o desactiva una plantilla.
      */
     @PatchMapping("/{id}/estado")
-    @PreAuthorize("hasAuthority('report_template_update')")
+    @PreAuthorize("hasAnyAuthority('reports.toggle','reports.update','report_template_update')")
     public ResponseEntity<ReportTemplateDto> cambiarEstado(@PathVariable Long id,
                                                             @RequestParam boolean activo) {
         try {
@@ -166,7 +166,7 @@ public class ReportTemplateController {
      * Elimina una plantilla (solo no-sistema).
      */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('report_template_delete')")
+    @PreAuthorize("hasAnyAuthority('reports.delete','report_template_delete')")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         try {
             reportTemplateService.eliminar(id);

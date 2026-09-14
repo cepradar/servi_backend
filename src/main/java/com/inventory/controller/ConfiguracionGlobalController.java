@@ -19,13 +19,13 @@ public class ConfiguracionGlobalController {
     private ConfiguracionGlobalRepository configuracionGlobalRepository;
 
     @GetMapping("/listar")
-    @PreAuthorize("hasAuthority('configuracion.read')")
+    @PreAuthorize("hasAuthority('config.global.read')")
     public ResponseEntity<List<ConfiguracionGlobal>> listar() {
         return ResponseEntity.ok(configuracionGlobalRepository.findAll());
     }
 
     @GetMapping("/{clave}")
-    @PreAuthorize("hasAuthority('configuracion.read')")
+    @PreAuthorize("hasAuthority('config.global.read')")
     public ResponseEntity<ConfiguracionGlobal> obtener(@PathVariable String clave) {
         return configuracionGlobalRepository.findById(clave)
                 .map(ResponseEntity::ok)
@@ -33,7 +33,7 @@ public class ConfiguracionGlobalController {
     }
 
     @PutMapping("/{clave}")
-    @PreAuthorize("hasAuthority('configuracion.update')")
+    @PreAuthorize("hasAuthority('config.global.update')")
     public ResponseEntity<ConfiguracionGlobal> actualizar(
             @PathVariable String clave,
             @RequestBody Map<String, String> body,
@@ -55,7 +55,7 @@ public class ConfiguracionGlobalController {
     }
 
     @PostMapping("/crear")
-    @PreAuthorize("hasAuthority('configuracion.create')")
+    @PreAuthorize("hasAuthority('config.global.create')")
     public ResponseEntity<ConfiguracionGlobal> crear(@RequestBody ConfiguracionGlobal dto, Authentication auth) {
         if (dto.getClave() == null || dto.getClave().isBlank()) {
             return ResponseEntity.badRequest().build();
@@ -65,7 +65,7 @@ public class ConfiguracionGlobalController {
     }
 
     @DeleteMapping("/{clave}")
-    @PreAuthorize("hasAuthority('configuracion.delete')")
+    @PreAuthorize("hasAuthority('config.global.delete')")
     public ResponseEntity<Void> eliminar(@PathVariable String clave) {
         if (!configuracionGlobalRepository.existsById(clave)) {
             return ResponseEntity.notFound().build();

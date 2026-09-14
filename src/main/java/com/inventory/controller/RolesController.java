@@ -24,13 +24,13 @@ public class RolesController {
     private RolePermissionRepository rolePermissionRepository;
 
     @GetMapping
-    @PreAuthorize("hasAuthority('roles.read')")
+    @PreAuthorize("hasAnyAuthority('config.user-types.read','roles.read')")
     public ResponseEntity<List<Rol>> listRoles() {
         return ResponseEntity.ok(rolesRepository.findAll());
     }
 
     @GetMapping("/active")
-    @PreAuthorize("hasAuthority('roles.read')")
+    @PreAuthorize("hasAnyAuthority('config.user-types.read','roles.read')")
     public ResponseEntity<List<Rol>> listActiveRoles() {
         return ResponseEntity.ok(
                 rolesRepository.findAll().stream()
@@ -39,7 +39,7 @@ public class RolesController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('roles.create')")
+    @PreAuthorize("hasAnyAuthority('config.user-types.create','roles.create')")
     public ResponseEntity<Rol> createRole(@RequestBody Rol role) {
         if (role == null || role.getName() == null || role.getName().isBlank()) {
             return ResponseEntity.badRequest().build();
@@ -51,7 +51,7 @@ public class RolesController {
     }
 
     @PutMapping("/{name}")
-    @PreAuthorize("hasAuthority('roles.update')")
+    @PreAuthorize("hasAnyAuthority('config.user-types.update','roles.update')")
     public ResponseEntity<Rol> updateRole(@PathVariable String name, @RequestBody Rol updated) {
         Rol existing = rolesRepository.findByName(name);
         if (existing == null) return ResponseEntity.notFound().build();
@@ -64,7 +64,7 @@ public class RolesController {
     }
 
     @DeleteMapping("/{name}")
-    @PreAuthorize("hasAuthority('roles.delete')")
+    @PreAuthorize("hasAnyAuthority('config.user-types.delete','roles.delete')")
     @Transactional
     public ResponseEntity<Void> deleteRole(@PathVariable String name) {
         Rol existing = rolesRepository.findByName(name);
@@ -76,4 +76,3 @@ public class RolesController {
         return ResponseEntity.noContent().build();
     }
 }
-

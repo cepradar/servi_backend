@@ -27,7 +27,7 @@ public class ProductController {
     private CategoriaDeProductosService categoryService;
 
     @PostMapping("/agregar")
-    @PreAuthorize("hasAuthority('products.create')")
+    @PreAuthorize("hasAnyAuthority('inventory.create','products.create')")
     public ResponseEntity<?> agregarProducto(@RequestBody ProductDto productDto) {
         try {
             // Convertimos el DTO a la entidad correspondiente para la creación
@@ -60,14 +60,14 @@ public class ProductController {
      */
 
     @GetMapping("/listar")
-    @PreAuthorize("hasAuthority('products.read')")
+    @PreAuthorize("hasAnyAuthority('inventory.read','products.read')")
     public ResponseEntity<List<ProductDto>> obtenerProductos() {
         List<ProductDto> productosDTO = productService.obtenerProductos();
         return ResponseEntity.ok(productosDTO);
     }
 
     @PutMapping("/actualizar/{id}")
-    @PreAuthorize("hasAuthority('products.update')")
+    @PreAuthorize("hasAnyAuthority('inventory.update','products.update')")
     public ResponseEntity<ProductDto> actualizarProducto(
             @PathVariable String id,
             @RequestBody ProductDto productosDto) {
@@ -97,7 +97,7 @@ public class ProductController {
     }
 
     @DeleteMapping("/eliminar")
-    @PreAuthorize("hasAuthority('products.delete')")
+    @PreAuthorize("hasAnyAuthority('inventory.delete','products.delete')")
     public ResponseEntity<Void> eliminarProducto(@RequestBody ProductDto productoDto) {
         try {
             productService.eliminarProducto(productoDto);
@@ -108,7 +108,7 @@ public class ProductController {
     }
 
     @DeleteMapping("/eliminar/{id}")
-    @PreAuthorize("hasAuthority('products.delete')")
+    @PreAuthorize("hasAnyAuthority('inventory.delete','products.delete')")
     public ResponseEntity<Void> eliminarProductoPorId(@PathVariable String id) {
         try {
             productService.eliminarProductoPorId(id);

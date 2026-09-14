@@ -34,7 +34,7 @@ public class UserManagementController {
     @Autowired
     private SedeService sedeService;
 
-    @PreAuthorize("hasAuthority('users.read')")
+    @PreAuthorize("hasAnyAuthority('users.read','config.user-types.read')")
     @GetMapping
     public ResponseEntity<List<UserDto>> getAllUsers() {
         try {
@@ -47,7 +47,7 @@ public class UserManagementController {
     }
 
     @GetMapping("/roles/available")
-    @PreAuthorize("hasAuthority('users.read')")
+    @PreAuthorize("hasAnyAuthority('users.read','config.user-types.read')")
     public ResponseEntity<List<Rol>> getAvailableRoles() {
         try {
             List<Rol> roles = roleRepository.findAll();
@@ -59,7 +59,7 @@ public class UserManagementController {
     }
 
     @GetMapping("/technicians")
-    @PreAuthorize("hasAuthority('users.read')")
+    @PreAuthorize("hasAnyAuthority('users.read','config.user-types.read')")
     public ResponseEntity<List<UserDto>> getTechnicians() {
         try {
             List<UserDto> technicians = userService.obtenerTecnicos();
@@ -69,7 +69,7 @@ public class UserManagementController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
-    @PreAuthorize("hasAuthority('users.read')")
+    @PreAuthorize("hasAnyAuthority('users.read','config.user-types.read')")
     @GetMapping("/{username}")
     public ResponseEntity<UserDto> getUserByUsername(@PathVariable String username) {
         try {
@@ -153,7 +153,7 @@ public class UserManagementController {
 
     // ── Gestión de sedes por usuario ─────────────────────────────────────────
 
-    @PreAuthorize("hasAuthority('users.read')")
+    @PreAuthorize("hasAnyAuthority('users.read','config.sedes.read')")
     @GetMapping("/{username}/sedes")
     public ResponseEntity<?> getSedesUsuario(@PathVariable String username) {
         try {
@@ -165,7 +165,7 @@ public class UserManagementController {
         }
     }
 
-    @PreAuthorize("hasAuthority('users.update')")
+    @PreAuthorize("hasAnyAuthority('users.update','config.sedes.update')")
     @PostMapping("/{username}/sedes/{codigoSede}")
     public ResponseEntity<?> asignarSedeAUsuario(@PathVariable String username,
                                                   @PathVariable String codigoSede) {
@@ -182,7 +182,7 @@ public class UserManagementController {
         }
     }
 
-    @PreAuthorize("hasAuthority('users.update')")
+    @PreAuthorize("hasAnyAuthority('users.update','config.sedes.update')")
     @DeleteMapping("/{username}/sedes/{codigoSede}")
     public ResponseEntity<?> removerSedeDeUsuario(@PathVariable String username,
                                                    @PathVariable String codigoSede) {

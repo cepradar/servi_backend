@@ -26,6 +26,15 @@ public interface VentaRepository extends JpaRepository<Venta, String> {
     @Query("SELECT v FROM Venta v WHERE v.fecha BETWEEN :fechaInicio AND :fechaFin ORDER BY v.fecha DESC")
     List<Venta> findVentasByFechaRango(@Param("fechaInicio") LocalDateTime fechaInicio, 
                                       @Param("fechaFin") LocalDateTime fechaFin);
+
+    /**
+     * Ventas agregadas por día (day, total)
+     */
+    @Query(value = "SELECT DATE(v.fecha) as day, SUM(vd.subtotal) as total FROM venta v JOIN venta_detalle vd ON vd.venta_id = v.id WHERE v.fecha BETWEEN :fechaInicio AND :fechaFin GROUP BY DATE(v.fecha) ORDER BY DATE(v.fecha)", nativeQuery = true)
+    List<Object[]> findSalesSumByDayNative(@Param("fechaInicio") LocalDateTime fechaInicio, @Param("fechaFin") LocalDateTime fechaFin);
+
+    @Query(value = "SELECT SUM(vd.subtotal) FROM venta v JOIN venta_detalle vd ON vd.venta_id = v.id JOIN orden_de_servicio o ON v.orden_de_servicio_id = o.id WHERE o.tecnico_asignado_username = :username AND v.fecha BETWEEN :fechaInicio AND :fechaFin", nativeQuery = true)
+    java.math.BigDecimal sumVentasByTecnicoAndDateRange(@Param("username") String username, @Param("fechaInicio") LocalDateTime fechaInicio, @Param("fechaFin") LocalDateTime fechaFin);
     
     @Query("SELECT v FROM Venta v WHERE LOWER(CONCAT(v.cliente.nombre, ' ', v.cliente.apellido)) LIKE LOWER(CONCAT('%', :nombre, '%')) ORDER BY v.fecha DESC")
     List<Venta> findVentasByNombreComprador(@Param("nombre") String nombre);

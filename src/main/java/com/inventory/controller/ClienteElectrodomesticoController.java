@@ -24,7 +24,7 @@ public class ClienteElectrodomesticoController {
     private ClienteElectrodomesticoService service;
 
     @PostMapping("/registrar")
-    @PreAuthorize("hasAuthority('electrodomesticos.create')")
+    @PreAuthorize("hasAnyAuthority('clients.create','electrodomesticos.create')")
     public ResponseEntity<?> registrar(@RequestBody ClienteElectrodomesticoDto dto, Authentication auth) {
         try {
             log.info("Recibiendo solicitud de registro de electrodoméstico: {}", dto);
@@ -39,7 +39,7 @@ public class ClienteElectrodomesticoController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('electrodomesticos.update')")
+    @PreAuthorize("hasAnyAuthority('clients.update','electrodomesticos.update')")
     public ResponseEntity<?> actualizar(@PathVariable Long id, @RequestBody ClienteElectrodomesticoDto dto) {
         try {
             ClienteElectrodomesticoDto actualizado = service.actualizar(id, dto);
@@ -50,7 +50,7 @@ public class ClienteElectrodomesticoController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('electrodomesticos.read')")
+    @PreAuthorize("hasAnyAuthority('clients.read','orders.read','electrodomesticos.read')")
     public ResponseEntity<?> obtener(@PathVariable Long id) {
         try {
             ClienteElectrodomesticoDto dto = service.obtenerPorId(id);
@@ -61,7 +61,7 @@ public class ClienteElectrodomesticoController {
     }
 
     @GetMapping("/cliente/{clienteId}")
-    @PreAuthorize("hasAuthority('electrodomesticos.read')")
+    @PreAuthorize("hasAnyAuthority('clients.read','orders.read','electrodomesticos.read')")
     public ResponseEntity<?> listarPorCliente(@PathVariable String clienteId) {
         try {
             List<ClienteElectrodomesticoDto> list = service.listarPorCliente(clienteId);
@@ -72,7 +72,7 @@ public class ClienteElectrodomesticoController {
     }
 
     @GetMapping("/cliente/{clienteId}/{tipoDocumentoId}")
-    @PreAuthorize("hasAuthority('electrodomesticos.read')")
+    @PreAuthorize("hasAnyAuthority('clients.read','orders.read','electrodomesticos.read')")
     public ResponseEntity<?> listarPorCliente(@PathVariable String clienteId, @PathVariable String tipoDocumentoId) {
         try {
             List<ClienteElectrodomesticoDto> list = service.listarPorCliente(clienteId, tipoDocumentoId);
@@ -83,7 +83,7 @@ public class ClienteElectrodomesticoController {
     }
 
     @GetMapping("/listar")
-    @PreAuthorize("hasAuthority('electrodomesticos.read')")
+    @PreAuthorize("hasAnyAuthority('clients.read','orders.read','electrodomesticos.read')")
     public ResponseEntity<?> listarTodos() {
         try {
             List<ClienteElectrodomesticoDto> list = service.listarTodos();
@@ -94,7 +94,7 @@ public class ClienteElectrodomesticoController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('electrodomesticos.delete')")
+    @PreAuthorize("hasAnyAuthority('clients.delete','electrodomesticos.delete')")
     public ResponseEntity<?> eliminar(@PathVariable Long id) {
         try {
             service.eliminar(id);

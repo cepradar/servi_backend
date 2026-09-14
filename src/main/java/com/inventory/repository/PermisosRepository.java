@@ -20,13 +20,10 @@ public interface PermisosRepository extends JpaRepository<Permisos, Long> {
 
     List<Permisos> findByModuleKey(String moduleKey);
 
-    List<Permisos> findByActiveTrue();
+    // Eliminada la columna ui_visible; el catálogo ahora devuelve todos los permisos activos.
 
-    List<Permisos> findByUiVisibleTrueAndActiveTrue();
-
-    /** Catálogo agrupado: códigos activos visible en UI ordenados por módulo+acción */
-    @Query("SELECT p FROM Permisos p WHERE p.active = true AND p.uiVisible = true " +
-           "ORDER BY p.moduleKey, p.categoryKey, p.actionKey")
+    /** Catálogo agrupado: códigos activos ordenados por módulo+acción */
+    @Query("SELECT p FROM Permisos p WHERE p.active = true ORDER BY p.moduleKey, p.categoryKey, p.actionKey")
     List<Permisos> findCatalog();
 }
 

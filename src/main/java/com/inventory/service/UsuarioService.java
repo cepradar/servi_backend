@@ -22,6 +22,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.core.GrantedAuthority;
+import java.util.Collection;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -49,6 +51,9 @@ public class UsuarioService implements UserDetailsService {
 
     @Autowired
     private RolesRepository roleRepository;
+
+    @Autowired
+    private PermissionService permissionService;
 
     @Autowired
     private ClienteRepository clienteRepository;
@@ -96,7 +101,22 @@ public class UsuarioService implements UserDetailsService {
         String normalizedUsername = normalizeUsername(username);
         User user = userRepository.findByUsernameWithoutPictureIgnoreCase(normalizedUsername)
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado con el nombre: " + username));
-        return user; // User implementa UserDetails
+        // Construir UserDetails con authorities granulares (ROLE_ + permisos activos)
+        Collection<? extends GrantedAuthority> authorities = permissionService.getAuthoritiesForRole(
+            user.getRole() == null ? null : user.getRole().getName()
+        );
+
+        // Usar la implementación provista por Spring Security para devolver UserDetails,
+        // respetando los flags de cuenta del usuario.
+        return new org.springframework.security.core.userdetails.User(
+            user.getUsername(),
+            user.getPassword(),
+            user.isActivo(), // enabled
+            true, // accountNonExpired (no gestionado)
+            true, // credentialsNonExpired (no gestionado)
+            !user.isCuentaBloqueada(), // accountNonLocked
+            authorities
+        );
     }
 
     public Boolean updateProfilePicture(String username, MultipartFile file) throws IOException {

@@ -20,7 +20,7 @@ public class ProveedorController {
     private ProveedorRepository proveedorRepository;
 
     @GetMapping("/listar")
-    @PreAuthorize("hasAuthority('suppliers.read')")
+    @PreAuthorize("hasAnyAuthority('config.proveedores.read','suppliers.read')")
     public ResponseEntity<List<ProveedorDto>> listar() {
         List<ProveedorDto> lista = proveedorRepository.findAll()
                 .stream().map(ProveedorDto::new).collect(Collectors.toList());
@@ -28,7 +28,7 @@ public class ProveedorController {
     }
 
     @GetMapping("/activos")
-    @PreAuthorize("hasAuthority('suppliers.read')")
+    @PreAuthorize("hasAnyAuthority('config.proveedores.read','suppliers.read')")
     public ResponseEntity<List<ProveedorDto>> listarActivos() {
         List<ProveedorDto> lista = proveedorRepository.findByActivoTrue()
                 .stream().map(ProveedorDto::new).collect(Collectors.toList());
@@ -36,7 +36,7 @@ public class ProveedorController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('suppliers.read')")
+    @PreAuthorize("hasAnyAuthority('config.proveedores.read','suppliers.read')")
     public ResponseEntity<ProveedorDto> obtener(@PathVariable Long id) {
         return proveedorRepository.findById(id)
                 .map(p -> ResponseEntity.ok(new ProveedorDto(p)))
@@ -44,7 +44,7 @@ public class ProveedorController {
     }
 
     @PostMapping("/crear")
-    @PreAuthorize("hasAuthority('suppliers.create')")
+    @PreAuthorize("hasAnyAuthority('config.proveedores.create','suppliers.create')")
     public ResponseEntity<ProveedorDto> crear(@RequestBody ProveedorDto dto) {
         if (dto.getNombre() == null || dto.getNombre().isBlank()) {
             return ResponseEntity.badRequest().build();
@@ -55,7 +55,7 @@ public class ProveedorController {
     }
 
     @PutMapping("/actualizar/{id}")
-    @PreAuthorize("hasAuthority('suppliers.update')")
+    @PreAuthorize("hasAnyAuthority('config.proveedores.update','suppliers.update')")
     public ResponseEntity<ProveedorDto> actualizar(@PathVariable Long id, @RequestBody ProveedorDto dto) {
         return proveedorRepository.findById(id).map(existente -> {
             existente.setNombre(dto.getNombre());
@@ -76,7 +76,7 @@ public class ProveedorController {
     }
 
     @DeleteMapping("/eliminar/{id}")
-    @PreAuthorize("hasAuthority('suppliers.delete')")
+    @PreAuthorize("hasAnyAuthority('config.proveedores.delete','suppliers.delete')")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         return proveedorRepository.findById(id).map(p -> {
             p.setActivo(false);

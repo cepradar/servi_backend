@@ -17,19 +17,19 @@ public class CategoriaElectrodomesticoController {
     private CategoriaElectrodomesticoRepository repository;
 
     @GetMapping("/listar")
-    @PreAuthorize("hasAuthority('categorias.read')")
+    @PreAuthorize("hasAuthority('config.product-cat.read')")
     public ResponseEntity<List<CategoriaElectrodomestico>> listar() {
         return ResponseEntity.ok(repository.findByActivoTrue());
     }
 
     @GetMapping("/listar-todas")
-    @PreAuthorize("hasAuthority('categorias.read')")
+    @PreAuthorize("hasAuthority('config.product-cat.read')")
     public ResponseEntity<List<CategoriaElectrodomestico>> listarTodas() {
         return ResponseEntity.ok(repository.findAll());
     }
 
     @PostMapping("/crear")
-    @PreAuthorize("hasAuthority('categorias.create')")
+    @PreAuthorize("hasAuthority('config.product-cat.create')")
     public ResponseEntity<?> crear(@RequestBody CategoriaElectrodomestico categoria) {
         try {
             CategoriaElectrodomestico saved = repository.save(categoria);
@@ -40,7 +40,7 @@ public class CategoriaElectrodomesticoController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('categorias.update')")
+    @PreAuthorize("hasAuthority('config.product-cat.update')")
     public ResponseEntity<?> actualizar(@PathVariable Long id, @RequestBody CategoriaElectrodomestico dto) {
         return repository.findById(id).map(existing -> {
             if (dto.getNombre() != null) existing.setNombre(dto.getNombre());
@@ -51,7 +51,7 @@ public class CategoriaElectrodomesticoController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('categorias.delete')")
+    @PreAuthorize("hasAuthority('config.product-cat.delete')")
     public ResponseEntity<?> eliminar(@PathVariable Long id) {
         if (!repository.existsById(id)) return ResponseEntity.notFound().build();
         repository.deleteById(id);

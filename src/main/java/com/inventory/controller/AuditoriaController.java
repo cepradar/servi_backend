@@ -22,7 +22,7 @@ public class AuditoriaController {
      * Obtiene todos los movimientos de productos
      */
     @GetMapping("/movimientos")
-    @PreAuthorize("hasAuthority('auditoria.read')")
+    @PreAuthorize("hasAnyAuthority('audit.read','auditoria.read')")
     public ResponseEntity<List<AuditoriaDto>> obtenerTodosMovimientos() {
         List<AuditoriaDto> movimientos = auditoriaService.obtenerTodosMovimientos();
         return ResponseEntity.ok(movimientos);
@@ -32,7 +32,7 @@ public class AuditoriaController {
      * Obtiene movimientos de un producto específico
      */
     @GetMapping("/producto/{productId}")
-    @PreAuthorize("hasAuthority('auditoria.read')")
+    @PreAuthorize("hasAnyAuthority('audit.read','auditoria.read')")
     public ResponseEntity<List<AuditoriaDto>> obtenerMovimientosProducto(@PathVariable String productId) {
         List<AuditoriaDto> movimientos = auditoriaService.obtenerMovimientosProducto(productId);
         return ResponseEntity.ok(movimientos);
@@ -42,7 +42,7 @@ public class AuditoriaController {
      * Obtiene movimientos realizados por un usuario
      */
     @GetMapping("/usuario/{usuarioUsername}")
-    @PreAuthorize("hasAuthority('auditoria.read')")
+    @PreAuthorize("hasAnyAuthority('audit.read','auditoria.read')")
     public ResponseEntity<List<AuditoriaDto>> obtenerMovimientosUsuario(@PathVariable String usuarioUsername) {
         List<AuditoriaDto> movimientos = auditoriaService.obtenerMovimientosUsuario(usuarioUsername);
         return ResponseEntity.ok(movimientos);
@@ -52,7 +52,7 @@ public class AuditoriaController {
      * Obtiene movimientos por tipo (INGRESO o SALIDA)
      */
     @GetMapping("/tipo/{tipo}")
-    @PreAuthorize("hasAuthority('auditoria.read')")
+    @PreAuthorize("hasAnyAuthority('audit.read','auditoria.read')")
     public ResponseEntity<List<AuditoriaDto>> obtenerMovimientosPorTipo(@PathVariable String tipo) {
         List<AuditoriaDto> movimientos = auditoriaService.obtenerMovimientosPorTipo(tipo);
         return ResponseEntity.ok(movimientos);
@@ -62,7 +62,7 @@ public class AuditoriaController {
      * Obtiene movimientos en un rango de fechas
      */
     @GetMapping("/rango")
-    @PreAuthorize("hasAuthority('auditoria.read')")
+    @PreAuthorize("hasAnyAuthority('audit.read','auditoria.read')")
     public ResponseEntity<List<AuditoriaDto>> obtenerMovimientosEnRango(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaInicio,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaFin) {
@@ -74,7 +74,7 @@ public class AuditoriaController {
      * Obtiene un movimiento por ID
      */
     @GetMapping("/{movimientoId}")
-    @PreAuthorize("hasAuthority('auditoria.read')")
+    @PreAuthorize("hasAnyAuthority('audit.read','auditoria.read')")
     public ResponseEntity<AuditoriaDto> obtenerMovimientoPorId(@PathVariable Long movimientoId) {
         AuditoriaDto movimiento = auditoriaService.obtenerMovimientoPorId(movimientoId);
         return ResponseEntity.ok(movimiento);
@@ -84,7 +84,7 @@ public class AuditoriaController {
      * Obtiene eventos por categoría (INVENTARIO, VENTAS, SERVICIOS, etc.)
      */
     @GetMapping("/categoria/{categoria}")
-    @PreAuthorize("hasAuthority('auditoria.read')")
+    @PreAuthorize("hasAnyAuthority('audit.read','auditoria.read')")
     public ResponseEntity<List<AuditoriaDto>> obtenerPorCategoria(@PathVariable String categoria) {
         List<AuditoriaDto> movimientos = auditoriaService.obtenerMovimientosEnCategoria(categoria);
         return ResponseEntity.ok(movimientos);
@@ -94,7 +94,7 @@ public class AuditoriaController {
      * Obtiene todo lo relacionado con órdenes de servicio.
      */
     @GetMapping("/ordenes")
-    @PreAuthorize("hasAuthority('auditoria.read')")
+    @PreAuthorize("hasAnyAuthority('audit.read','auditoria.read')")
     public ResponseEntity<List<AuditoriaDto>> obtenerMovimientosOrdenes() {
         List<AuditoriaDto> movimientos = auditoriaService.obtenerMovimientosOrdenes();
         return ResponseEntity.ok(movimientos);

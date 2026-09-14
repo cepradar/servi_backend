@@ -81,93 +81,61 @@ public class JwtFilter extends OncePerRequestFilter {
             logger.debug("No Authorization header or not a Bearer token for URI: {}", request.getRequestURI());
         }
 
-        // Solo procede si hay un username válido y el contexto de seguridad no está ya
-        // autenticado
+        // Solo procede si hay un username válido y el contexto de seguridad no está ya autenticado
         if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                UserDetails userDetails = userService.loadUserByUsername(username);
-                logger.debug("User details loaded for: {}", username);
-
-                if (jwtUtil.validateToken(jwt, userDetails)) {
-
-                    /*
-                     * Nuestro UserDetails debe corresponder
-                     * a com.inventory.model.User.
-                     */
-                    if (!(userDetails instanceof User user)) {
-
-                        logger.error(
-                                "El UserDetails de {} no corresponde a la entidad User.",
-                                username);
-
-                        chain.doFilter(
-                                request,
-                                response);
-
-                        return;
-                    }
-
-                    /*
-                     * El usuario debe tener un rol válido.
-                     */
-                    if (user.getRole() == null ||
-                            user.getRole().getName() == null ||
-                            user.getRole().getName().isBlank()) {
-
-                        logger.warn(
-                                "El usuario {} no tiene un rol válido.",
-                                username);
-
-                        chain.doFilter(
-                                request,
-                                response);
-
-                        return;
-                    }
-
-                    String roleName = user.getRole()
-                            .getName()
-                            .trim();
-
-                    /*
-                     * Construimos las authorities efectivas:
-                     *
-                     * ROLE_ADMIN
-                     * users.read
-                     * users.create
-                     * inventory.read
-                     * ...
-                     */
-                    var authorities = permissionService
-                            .getAuthoritiesForRole(
-                                    roleName);
-
-                    UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
-                            userDetails,
-                            null,
-                            authorities);
-
-                    authenticationToken.setDetails(
-                            new WebAuthenticationDetailsSource()
-                                    .buildDetails(request));
-
-                    SecurityContextHolder
-                            .getContext()
-                            .setAuthentication(
-                                    authenticationToken);
-
-                    logger.debug(
-                            "Usuario {} autenticado. Rol: {}. Authorities: {}",
-                            username,
-                            roleName,
-                            authorities);
-                } else {
-                    // Loguear si la validación del token falla
-                    logger.warn("JWT validation failed for user: {}", username);
+                // Obtener la entidad User desde el servicio (necesitamos el rol y flags)
+                var optUser = userService.getUserById(username);
+                if (optUser.isEmpty()) {
+                    logger.warn("Usuario no encontrado en la BD: {}", username);
+                    chain.doFilter(request, response);
+                    return;
                 }
+
+                User userEntity = optUser.get();
+
+                // Cargar UserDetails (construido por loadUserByUsername)
+                UserDetails userDetails = userService.loadUserByUsername(username);
+
+                if (!jwtUtil.validateToken(jwt, userDetails)) {
+                    logger.warn("JWT validation failed for user: {}", username);
+                    chain.doFilter(request, response);
+                    return;
+                }
+
+                // Validar que el usuario tiene un rol válido
+                if (userEntity.getRole() == null || userEntity.getRole().getName() == null || userEntity.getRole().getName().isBlank()) {
+                    logger.warn("El usuario {} no tiene un rol válido.", username);
+                    chain.doFilter(request, response);
+                    return;
+                }
+
+                String roleName = userEntity.getRole().getName().trim();
+
+                // Preferimos permisos presentes en el token (si los incluye); si no, consultamos la BD
+                java.util.List<String> tokenPerms = jwtUtil.extractPermissions(jwt);
+                java.util.Collection authorities;
+                if (tokenPerms != null && !tokenPerms.isEmpty()) {
+                    java.util.Set<String> authNames = new java.util.LinkedHashSet<>();
+                    authNames.add("ROLE_" + roleName);
+                    tokenPerms.stream().filter(p -> p != null && !p.isBlank()).forEach(authNames::add);
+                    authorities = authNames.stream().map(org.springframework.security.core.authority.SimpleGrantedAuthority::new).collect(java.util.stream.Collectors.toList());
+                } else {
+                    authorities = permissionService.getAuthoritiesForRole(roleName);
+                }
+
+                UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
+                        userDetails,
+                        null,
+                        authorities);
+
+                authenticationToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+
+                SecurityContextHolder.getContext().setAuthentication(authenticationToken);
+
+                logger.debug("Usuario {} autenticado. Rol: {}. Authorities: {}", username, roleName, authorities);
+
             } catch (Exception e) {
-                // Loguear cualquier otra excepción durante el proceso de autenticación (ej.
-                // usuario no encontrado)
                 logger.error("Error during authentication process for user {}: {}", username, e.getMessage());
             }
         } else if (SecurityContextHolder.getContext().getAuthentication() != null) {
