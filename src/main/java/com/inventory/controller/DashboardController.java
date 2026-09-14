@@ -45,7 +45,7 @@ public class DashboardController {
     @PutMapping("/config/{role}")
     public ResponseEntity<?> setConfig(@PathVariable String role, @RequestBody Map<String,String> body, Authentication authentication) {
         // only ADMIN can change config
-        var user = authentication != null ? usuarioService.findByUsername(authentication.getName()) : java.util.Optional.empty();
+        java.util.Optional<UserDto> user = authentication != null ? usuarioService.findByUsername(authentication.getName()) : java.util.Optional.<UserDto>empty();
         if (user.isEmpty() || !"ADMIN".equalsIgnoreCase(user.get().getRole())) {
             return ResponseEntity.status(403).body(Map.of("error", "Only ADMIN can update dashboard config"));
         }
