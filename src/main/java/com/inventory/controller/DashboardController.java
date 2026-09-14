@@ -3,6 +3,7 @@ package com.inventory.controller;
 import com.inventory.model.DashboardConfig;
 import com.inventory.service.DashboardService;
 import com.inventory.service.UsuarioService;
+import com.inventory.dto.UserDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,7 +23,7 @@ public class DashboardController {
         if (authentication == null || authentication.getName() == null) {
             return ResponseEntity.status(401).body(Map.of("error", "No authenticated user"));
         }
-        var user = usuarioService.findByUsername(authentication.getName());
+        java.util.Optional<UserDto> user = usuarioService.findByUsername(authentication.getName());
         String role = user.map(u -> u.getRole()).orElse("USER");
         return ResponseEntity.ok(dashboardService.getDashboardForRole(role, authentication.getName()));
     }
