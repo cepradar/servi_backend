@@ -1,6 +1,7 @@
 package com.inventory.controller;
 
 import com.inventory.service.ClienteService;
+import com.inventory.service.PermissionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -25,6 +26,9 @@ public class ClienteFormDataTest {
 
     @MockBean
     private ClienteService clienteService;
+
+    @MockBean
+    private PermissionService permissionService;
 
     @Test
     public void clientesFormDataRequiresClientsReadAndReturnsKeys() throws Exception {
