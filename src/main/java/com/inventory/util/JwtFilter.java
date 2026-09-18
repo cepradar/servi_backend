@@ -27,16 +27,16 @@ import org.slf4j.LoggerFactory; // Importar LoggerFactory
 @Component
 public class JwtFilter extends OncePerRequestFilter {
 
-    @Autowired
+    @Autowired(required = false)
     private PermissionService permissionService;
 
     // Declaración del logger
     private static final Logger logger = LoggerFactory.getLogger(JwtFilter.class);
 
-    @Autowired
+    @Autowired(required = false)
     private JwtUtil jwtUtil;
 
-    @Autowired
+    @Autowired(required = false)
     private UsuarioService userService;
 
     private static final List<String> PUBLIC_PATHS = List.of(
@@ -65,25 +65,32 @@ public class JwtFilter extends OncePerRequestFilter {
         // Log para ver si el filtro se está ejecutando y qué URI se está solicitando
         logger.debug("Processing request for URI: {}", request.getRequestURI());
 
-        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
+        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ") && jwtUtil != null) {
             jwt = authorizationHeader.substring(7);
             try {
                 username = jwtUtil.extractUsername(jwt);
                 logger.debug("JWT found. Extracted username: {}", username);
             } catch (Exception e) {
-                // Loguear el error si no se puede extraer el username (ej. token
-                // corrupto/inválido)
                 logger.error("Error al extraer el username del token: {}", e.getMessage());
-                // Asegurarse de que el username sea null si hay un error
                 username = null;
             }
         } else {
-            logger.debug("No Authorization header or not a Bearer token for URI: {}", request.getRequestURI());
+            if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+                logger.debug("No Authorization header or not a Bearer token for URI: {}", request.getRequestURI());
+            } else {
+                logger.warn("Authorization header present but JwtUtil bean is missing; skipping token parsing for URI: {}", request.getRequestURI());
+            }
         }
 
         // Solo procede si hay un username válido y el contexto de seguridad no está ya autenticado
         if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
+                if (userService == null) {
+                    logger.warn("UsuarioService bean not available; cannot load user {}. Skipping authentication.", username);
+                    chain.doFilter(request, response);
+                    return;
+                }
+
                 // Obtener la entidad User desde el servicio (necesitamos el rol y flags)
                 var optUser = userService.getUserById(username);
                 if (optUser.isEmpty()) {
@@ -121,7 +128,7 @@ public class JwtFilter extends OncePerRequestFilter {
                     tokenPerms.stream().filter(p -> p != null && !p.isBlank()).forEach(authNames::add);
                     authorities = authNames.stream().map(org.springframework.security.core.authority.SimpleGrantedAuthority::new).collect(java.util.stream.Collectors.toList());
                 } else {
-                    authorities = permissionService.getAuthoritiesForRole(roleName);
+                    authorities = permissionService != null ? permissionService.getAuthoritiesForRole(roleName) : java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + roleName));
                 }
 
                 UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
