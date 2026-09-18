@@ -27,9 +27,7 @@ public class ClienteService {
 
     @Autowired
     private DocumentoTipoRepository documentoTipoRepository;
-    
-    @Autowired
-    private com.inventory.repository.CategoryClientRepository categoryClientRepository;
+
 
     @Autowired
     private com.inventory.repository.CiudadRepository ciudadRepository;
