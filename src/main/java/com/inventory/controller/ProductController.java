@@ -66,6 +66,12 @@ public class ProductController {
         return ResponseEntity.ok(productosDTO);
     }
 
+    @GetMapping("/form-data")
+    @PreAuthorize("hasAnyAuthority('inventory.read','products.read')")
+    public ResponseEntity<java.util.Map<String, Object>> formData() {
+        return ResponseEntity.ok(productService.listarFormData());
+    }
+
     @PutMapping("/actualizar/{id}")
     @PreAuthorize("hasAnyAuthority('inventory.update','products.update')")
     public ResponseEntity<ProductDto> actualizarProducto(

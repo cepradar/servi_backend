@@ -1,6 +1,7 @@
 package com.inventory.controller;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import com.inventory.dto.ClienteDto;
 import com.inventory.service.ClienteService;
+import com.inventory.model.DocumentoTipo;
 
 @RestController
 @RequestMapping("/api/clientes")
@@ -35,6 +37,13 @@ public class ClienteController {
     @PreAuthorize("hasAuthority('clients.read')")
     public ResponseEntity<List<ClienteDto>> listarClientes() {
         return ResponseEntity.ok(clienteService.listarClientes());
+    }
+
+    @GetMapping("/form-data")
+    @PreAuthorize("hasAuthority('clients.read')")
+    public ResponseEntity<Map<String, Object>> formData() {
+        List<DocumentoTipo> tipos = clienteService.listarDocumentoTipos();
+        return ResponseEntity.ok(Map.of("documentoTipos", tipos));
     }
 
     @GetMapping("/{nit}")

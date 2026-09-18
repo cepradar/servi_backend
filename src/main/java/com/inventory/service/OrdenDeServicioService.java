@@ -79,6 +79,26 @@ public class OrdenDeServicioService {
     @Autowired
     private UsuarioSedeRepository usuarioSedeRepository;
 
+        @Transactional(readOnly = true)
+        public java.util.Map<String, Object> listarFormData() {
+        java.util.List<com.inventory.dto.ClienteDto> clientes = clienteRepository.findAll().stream()
+            .map(com.inventory.dto.ClienteDto::new).collect(java.util.stream.Collectors.toList());
+        java.util.List<com.inventory.dto.ServicioDto> servicios = catalogoServicioRepository.findAll().stream()
+            .map(com.inventory.dto.ServicioDto::new).collect(java.util.stream.Collectors.toList());
+        java.util.List<com.inventory.dto.UserDto> tecnicos = userRepository.findAll().stream()
+            .filter(u -> u.getRole() != null && "TECNICO".equalsIgnoreCase(u.getRole().getName()))
+            .map(com.inventory.dto.UserDto::new).collect(java.util.stream.Collectors.toList());
+        java.util.List<com.inventory.dto.SedeDto> sedes = sedeRepository.findAll().stream()
+            .map(s -> {
+                com.inventory.dto.SedeDto d = new com.inventory.dto.SedeDto();
+                d.setCodigoSede(s.getCodigoSede());
+                d.setNombre(s.getNombre());
+                return d;
+            }).collect(java.util.stream.Collectors.toList());
+        java.util.List<com.inventory.model.Evento> estados = tipoEventoRepository.findAll();
+        return java.util.Map.of("clientes", clientes, "servicios", servicios, "tecnicos", tecnicos, "sedes", sedes, "estados", estados);
+        }
+
     /**
      * Registra una nueva orden de servicio con ID generado por sede.
      *

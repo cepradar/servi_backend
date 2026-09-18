@@ -43,6 +43,12 @@ public class OrdenDeServicioController {
         }
     }
 
+        @GetMapping("/form-data")
+        @PreAuthorize("hasAuthority('orders.read')")
+        public ResponseEntity<java.util.Map<String, Object>> formData() {
+            return ResponseEntity.ok(service.listarFormData());
+        }
+
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('orders.assign_tech','orders.update')")
     public ResponseEntity<?> actualizar(@PathVariable String id, @RequestBody OrdenDeServicioDto dto) {

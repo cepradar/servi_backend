@@ -56,6 +56,12 @@ public class VentasController {
         return ResponseEntity.ok(ventas);
     }
 
+    @GetMapping("/form-data")
+    @PreAuthorize("hasAuthority('sales.read')")
+    public ResponseEntity<java.util.Map<String, Object>> formData() {
+        return ResponseEntity.ok(ventasService.listarFormData());
+    }
+
     /**
      * Obtiene ventas de un producto específico
      */

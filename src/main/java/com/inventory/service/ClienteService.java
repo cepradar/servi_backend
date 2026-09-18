@@ -111,6 +111,12 @@ public class ClienteService {
         clienteRepository.delete(clienteExistente);
     }
 
+    public java.util.List<DocumentoTipo> listarDocumentoTipos(){
+        return documentoTipoRepository.findAll().stream()
+                .filter(dt -> dt.getActivo() == null || dt.getActivo())
+                .collect(Collectors.toList());
+    }
+
     private Cliente convertirDtoAEntidad(ClienteDto clienteDto){
         Cliente cliente = new Cliente();
         cliente.setNit(clienteDto.getNit());

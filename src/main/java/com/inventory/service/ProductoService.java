@@ -27,6 +27,30 @@ public class ProductoService {
     @Autowired
     private CategoriaElectrodomesticoRepository categoriaElectrodomesticoRepository;
 
+        @Autowired
+        private com.inventory.service.MarcaElectrodomesticoService marcaService;
+
+        @Autowired
+        private com.inventory.repository.ProveedorRepository proveedorRepository;
+
+        @Autowired
+        private com.inventory.service.CategoriaDeProductosService categoriaService;
+
+        public java.util.Map<String, Object> listarFormData() {
+        java.util.List<com.inventory.dto.MarcaElectrodomesticoDto> marcas = marcaService.listarTodas();
+        java.util.List<com.inventory.dto.CategoryProductDto> categorias = categoriaService.obtenerCategorias();
+        java.util.List<com.inventory.dto.ProveedorDto> proveedores = proveedorRepository.findByActivoTrue().stream()
+            .map(com.inventory.dto.ProveedorDto::new)
+            .collect(java.util.stream.Collectors.toList());
+        java.util.List<String> unidades = java.util.List.of("UNIDAD", "KG", "LT", "METRO");
+        return java.util.Map.of(
+            "marcas", marcas,
+            "categorias", categorias,
+            "proveedores", proveedores,
+            "unidades", unidades
+        );
+        }
+
 
     public Product agregarProducto(ProductDto productDto) {
         String productId = productDto.getId();

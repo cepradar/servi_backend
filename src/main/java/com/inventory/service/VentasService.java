@@ -48,6 +48,23 @@ public class VentasService {
     @Autowired private SedeRepository sedeRepository;
     @Autowired private UsuarioSedeRepository usuarioSedeRepository;
 
+        @Transactional(readOnly = true)
+        public java.util.Map<String, Object> listarFormData() {
+        java.util.List<com.inventory.dto.ClienteDto> clientes = clienteRepository.findAll().stream()
+            .map(com.inventory.dto.ClienteDto::new).collect(java.util.stream.Collectors.toList());
+        java.util.List<com.inventory.dto.ProductDto> productos = productRepository.findAll().stream()
+            .map(com.inventory.dto.ProductDto::new).collect(java.util.stream.Collectors.toList());
+        java.util.List<com.inventory.dto.SedeDto> sedes = sedeRepository.findAll().stream()
+            .map(s -> {
+                com.inventory.dto.SedeDto d = new com.inventory.dto.SedeDto();
+                d.setCodigoSede(s.getCodigoSede());
+                d.setNombre(s.getNombre());
+                return d;
+            }).collect(java.util.stream.Collectors.toList());
+        java.util.List<String> formasPago = java.util.List.of("EFECTIVO", "TARJETA", "TRANSFERENCIA");
+        return java.util.Map.of("clientes", clientes, "productos", productos, "sedes", sedes, "formasPago", formasPago);
+        }
+
     /**
      * Valida que el técnico autenticado tenga la orden asignada antes de registrar una venta.
      */

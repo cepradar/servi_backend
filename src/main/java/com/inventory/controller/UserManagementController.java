@@ -58,6 +58,19 @@ public class UserManagementController {
         }
     }
 
+    @GetMapping("/form-data")
+    @PreAuthorize("hasAnyAuthority('users.read','config.user-types.read')")
+    public ResponseEntity<java.util.Map<String, Object>> formData() {
+        try {
+            java.util.List<Rol> roles = roleRepository.findAll();
+            java.util.List<com.inventory.dto.SedeDto> sedes = sedeService.listarSedesActivas();
+            return ResponseEntity.ok(java.util.Map.of("roles", roles, "sedes", sedes));
+        } catch (Exception e) {
+            logger.error("Error al obtener form-data usuarios: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
     @GetMapping("/technicians")
     @PreAuthorize("hasAnyAuthority('users.read','config.user-types.read')")
     public ResponseEntity<List<UserDto>> getTechnicians() {

@@ -247,13 +247,10 @@ public class UserController {
         if (token == null) return ResponseEntity.badRequest().body(Map.of("error", "No token provided"));
 
         try {
-            String subject = jwtUtil.extractUsername(token);
-            String role = jwtUtil.extractRoles(token);
             boolean expired = jwtUtil.isTokenExpired(token);
             java.util.List<String> perms = jwtUtil.extractPermissions(token);
             return ResponseEntity.ok(Map.of(
-                    "subject", subject,
-                    "role", role,
+                    "subject", jwtUtil.extractUsername(token),
                     "perms", perms,
                     "expired", expired
             ));
