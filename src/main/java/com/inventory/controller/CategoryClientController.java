@@ -9,16 +9,20 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// CategoryClient model/repository temporalmente no disponibles en este entorno.
-// Para evitar fallos de arranque, devolvemos una lista vacía hasta restaurar el modelo.
+import com.inventory.model.CategoryClient;
+import com.inventory.repository.CategoryClientRepository;
 
 @RestController
 @RequestMapping("/api/client-categories")
 public class CategoryClientController {
 
+    @Autowired
+    private CategoryClientRepository categoryClientRepository;
+
     @GetMapping("/listar")
-    @PreAuthorize("hasAuthority('config.product-cat.read')")
-    public ResponseEntity<List<Object>> listarCategoriasCliente() {
-        return ResponseEntity.ok(java.util.Collections.emptyList());
+    @PreAuthorize("hasAuthority('clients.read')")
+    public ResponseEntity<List<CategoryClient>> listarCategoriasCliente() {
+        List<CategoryClient> all = categoryClientRepository.findAll();
+        return ResponseEntity.ok(all);
     }
 }

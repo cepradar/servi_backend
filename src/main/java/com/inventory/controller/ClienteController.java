@@ -42,8 +42,7 @@ public class ClienteController {
     @GetMapping("/form-data")
     @PreAuthorize("hasAuthority('clients.read')")
     public ResponseEntity<Map<String, Object>> formData() {
-        List<DocumentoTipo> tipos = clienteService.listarDocumentoTipos();
-        return ResponseEntity.ok(Map.of("documentoTipos", tipos));
+        return ResponseEntity.ok(clienteService.listarFormData());
     }
 
     @GetMapping("/{nit}")

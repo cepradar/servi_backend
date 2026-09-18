@@ -27,6 +27,12 @@ public class ClienteService {
 
     @Autowired
     private DocumentoTipoRepository documentoTipoRepository;
+    
+    @Autowired
+    private com.inventory.repository.CategoryClientRepository categoryClientRepository;
+
+    @Autowired
+    private com.inventory.repository.CiudadRepository ciudadRepository;
 
     public ClienteDto crearCliente(ClienteDto clienteDto){
         String nit = clienteDto.getNit() != null ? clienteDto.getNit().trim() : null;
@@ -115,6 +121,17 @@ public class ClienteService {
         return documentoTipoRepository.findAll().stream()
                 .filter(dt -> dt.getActivo() == null || dt.getActivo())
                 .collect(Collectors.toList());
+    }
+
+    public java.util.Map<String, Object> listarFormData(){
+        java.util.List<DocumentoTipo> documentos = listarDocumentoTipos();
+        java.util.List<com.inventory.model.CategoryClient> categorias = categoryClientRepository.findAll();
+        java.util.List<com.inventory.model.Ciudad> ciudades = ciudadRepository.findByActivoTrue();
+        return java.util.Map.of(
+                "documentoTipos", documentos,
+                "categoryClients", categorias,
+                "ciudades", ciudades
+        );
     }
 
     private Cliente convertirDtoAEntidad(ClienteDto clienteDto){
