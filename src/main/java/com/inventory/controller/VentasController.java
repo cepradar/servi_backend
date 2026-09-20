@@ -18,7 +18,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/ventas")
-@PreAuthorize("hasRole('ADMIN')")
 public class VentasController {
 
     @Autowired
@@ -40,6 +39,25 @@ public class VentasController {
         }
         VentaDto venta = ventasService.registrarVenta(registroDto);
         return ResponseEntity.ok(venta);
+    }
+
+    @PostMapping("/orden/{ordenId}/agregar-detalles")
+    @PreAuthorize("hasAuthority('sales.create')")
+    public ResponseEntity<VentaDto> agregarDetallesDesdeOrden(@PathVariable String ordenId,
+                                                               @RequestBody VentaRegistroDto registroDto,
+                                                               Authentication auth) {
+        registroDto.setUsuarioUsername(auth.getName());
+        registroDto.setOrdenDeServicioId(ordenId);
+        if (auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_TECNICO"))) {
+            ventasService.validarAccesoOrdenParaVenta(ordenId, auth.getName());
+        }
+        return ResponseEntity.ok(ventasService.registrarVenta(registroDto));
+    }
+
+    @PostMapping("/{ventaId}/pagar")
+    @PreAuthorize("hasAuthority('sales.create')")
+    public ResponseEntity<VentaDto> pagarVenta(@PathVariable String ventaId) {
+        return ResponseEntity.ok(ventasService.pagarVenta(ventaId));
     }
 
     /**

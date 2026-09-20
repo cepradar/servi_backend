@@ -270,4 +270,38 @@ public class OrdenDeServicioController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
+
+    /**
+     * Genera el documento de entrega: PDF de la orden + factura(s) de las
+     * ventas asociadas ya facturadas, unidos en un solo archivo.
+     * Pensado para usarse inmediatamente después de confirmar la entrega.
+     */
+    @GetMapping("/{id}/entrega-pdf")
+    @PreAuthorize("hasAnyAuthority('orders.update','orders.pdf')")
+    public ResponseEntity<byte[]> descargarPdfEntrega(@PathVariable String id, Authentication auth) {
+        try {
+            boolean isTecnico = auth.getAuthorities().stream()
+                    .anyMatch(a -> a.getAuthority().equals("ROLE_TECNICO"));
+            if (isTecnico) {
+                OrdenDeServicioDto orden = service.obtenerServicioPorId(id);
+                if (orden.getTecnicoAsignadoUsername() == null
+                        || !orden.getTecnicoAsignadoUsername().equals(auth.getName())) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+                }
+            }
+
+            byte[] pdfBytes = documentoGeneradorService.generarDocumentoEntregaOrden(id);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_PDF);
+            headers.setContentDispositionFormData("attachment", "entrega-orden-" + id + ".pdf");
+            headers.setContentLength(pdfBytes.length);
+
+            log.info("PDF de entrega generado para orden {} por {}", id, auth.getName());
+            return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
+        } catch (Exception e) {
+            log.error("Error al generar PDF de entrega para orden {}: {}", id, e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
 }

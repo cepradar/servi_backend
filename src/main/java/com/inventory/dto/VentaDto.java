@@ -29,6 +29,7 @@ public class VentaDto {
     private String ordenDeServicioId;
     /** Estado de la venta: PAGADA, PENDIENTE, ANULADA */
     private String estado;
+    private Boolean ventaCreada;
     /** Forma de pago: EFECTIVO, TARJETA, TRANSFERENCIA, CREDITO, MIXTO, OTRO */
     private String formaPago;
     /** Descuento global aplicado (en moneda) */
@@ -92,6 +93,9 @@ public class VentaDto {
 
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
+
+    public Boolean getVentaCreada() { return ventaCreada; }
+    public void setVentaCreada(Boolean ventaCreada) { this.ventaCreada = ventaCreada; }
 
     public String getFormaPago() { return formaPago; }
     public void setFormaPago(String formaPago) { this.formaPago = formaPago; }

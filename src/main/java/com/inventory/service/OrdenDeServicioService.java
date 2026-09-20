@@ -79,6 +79,9 @@ public class OrdenDeServicioService {
     @Autowired
     private UsuarioSedeRepository usuarioSedeRepository;
 
+    @Autowired
+    private VentasService ventasService;
+
         @Transactional(readOnly = true)
         public java.util.Map<String, Object> listarFormData() {
         java.util.List<com.inventory.dto.ClienteDto> clientes = clienteRepository.findAll().stream()
@@ -475,7 +478,10 @@ public class OrdenDeServicioService {
         OrdenDeServicio servicio = servicioRepository.findById(Objects.requireNonNull(id, "id"))
                 .orElseThrow(() -> new RuntimeException("Orden no encontrada: " + id));
         validarTodosLosServiciosReparados(servicio);
-        return cambiarEstado(id, "ENTREGADO", usernameLogeado);
+        OrdenDeServicioDto dto = cambiarEstado(id, "ENTREGADO", usernameLogeado);
+        // La entrega solo puede completar ventas PAGADA y no permite dejar ventas ABIERTA.
+        ventasService.facturarVentaPorOrden(id, usernameLogeado);
+        return dto;
     }
 
     public List<OrdenDeServicioDto> obtenerGarantiasPorVencer(LocalDate desde, LocalDate hasta) {

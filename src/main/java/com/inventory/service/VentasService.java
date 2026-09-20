@@ -124,7 +124,7 @@ public class VentasService {
             throw new RuntimeException("La venta debe incluir al menos un detalle");
         }
 
-        // ── 3. Obtener sede con LOCK pesimista e incrementar consecutivo ─────
+        // ── 3. Obtener sede con LOCK pesimista (no incrementar aún) ─────
         Sede sede = sedeRepository.findByCodigoSedeParaActualizacion(codigoSede)
             .orElseThrow(() -> new RuntimeException("Sede no encontrada: " + codigoSede));
 
@@ -132,34 +132,88 @@ public class VentasService {
             throw new IllegalStateException("La sede '" + codigoSede + "' está inactiva");
         }
 
-        int consecutivo = sede.getConsecutivoVentas();
-        String prefijoVenta = sede.getPrefijoCodigoVenta() != null && !sede.getPrefijoCodigoVenta().isBlank()
-            ? sede.getPrefijoCodigoVenta().trim().toUpperCase()
-            : "V";
-        String ventaId = String.format("%s-%s-%06d", codigoSede, prefijoVenta, consecutivo);
-        sede.setConsecutivoVentas(consecutivo + 1);
-        sedeRepository.save(sede);
+        // Nota: no incrementamos el consecutivo aquí; lo haremos únicamente cuando
+        // se crea una venta nueva (no al anexar detalles a una venta ABIERTA).
+        String ventaId = null;
 
-        log.info("Consecutivo venta asignado: {} (próximo: {})", ventaId, consecutivo + 1);
+        // ── 4. Construir o reutilizar la venta ABIERTA ────────────────────────
+        // Si la venta se origina desde una orden de servicio, intentar anexar a una venta abierta
+        Venta venta;
+        boolean ventaCreada = false;
+        String ordenId = registroDto.getOrdenDeServicioId();
+        if (ordenId != null && !ordenId.isBlank()) {
+            // Verificar que la orden existe
+            OrdenDeServicio orden = ordenDeServicioRepository.findByIdParaActualizacion(ordenId)
+                .orElseThrow(() -> new RuntimeException("Orden no encontrada: " + ordenId));
+            if (orden.isEntregado()) {
+                throw new RuntimeException("No se pueden registrar ventas para una orden ya entregada: " + ordenId);
+            }
+            // Buscar venta abierta asociada a la orden
+            java.util.List<Venta> openVentas = ventaRepository.findOpenVentasByOrdenDeServicioId(ordenId);
+            if (!openVentas.isEmpty()) {
+                venta = openVentas.get(0); // tomar la más reciente abierta
+            } else {
+                // Generar ID de venta y aumentar consecutivo en la sede
+                int consecutivo = sede.getConsecutivoVentas();
+                String prefijoVenta = sede.getPrefijoCodigoVenta() != null && !sede.getPrefijoCodigoVenta().isBlank()
+                    ? sede.getPrefijoCodigoVenta().trim().toUpperCase()
+                    : "V";
+                ventaId = String.format("%s-%s-%06d", codigoSede, prefijoVenta, consecutivo);
+                sede.setConsecutivoVentas(consecutivo + 1);
+                sedeRepository.save(sede);
+                log.info("Consecutivo venta asignado: {} (próximo: {})", ventaId, consecutivo + 1);
 
-        // ── 4. Construir y guardar la venta ────────────────────────────────────
-        Venta venta = new Venta();
-        venta.setId(ventaId);
-        venta.setSede(sede);
-        venta.setCliente(cliente);
-        venta.setUsuario(usuario);
-        venta.setFecha(LocalDateTime.now());
-        venta.setObservaciones(registroDto.getObservaciones());
-        venta.setOrdenDeServicioId(registroDto.getOrdenDeServicioId());
-        venta.setEstado("PAGADA");
-        if (registroDto.getFormaPago() != null) venta.setFormaPago(registroDto.getFormaPago());
-        if (registroDto.getDescuento() != null) venta.setDescuento(registroDto.getDescuento());
-        else venta.setDescuento(java.math.BigDecimal.ZERO);
+                venta = new Venta();
+                venta.setId(ventaId);
+                venta.setSede(sede);
+                venta.setCliente(cliente);
+                venta.setUsuario(usuario);
+                venta.setFecha(LocalDateTime.now());
+                venta.setObservaciones(registroDto.getObservaciones());
+                venta.setOrdenDeServicioId(ordenId);
+                venta.setEstado("ABIERTA");
+                if (registroDto.getFormaPago() != null) venta.setFormaPago(registroDto.getFormaPago());
+                if (registroDto.getDescuento() != null) venta.setDescuento(registroDto.getDescuento());
+                else venta.setDescuento(java.math.BigDecimal.ZERO);
+                venta = ventaRepository.save(venta);
+                ventaCreada = true;
+            }
+        } else {
+            // Generar ID de venta y aumentar consecutivo en la sede
+            int consecutivo = sede.getConsecutivoVentas();
+            String prefijoVenta = sede.getPrefijoCodigoVenta() != null && !sede.getPrefijoCodigoVenta().isBlank()
+                ? sede.getPrefijoCodigoVenta().trim().toUpperCase()
+                : "V";
+            ventaId = String.format("%s-%s-%06d", codigoSede, prefijoVenta, consecutivo);
+            sede.setConsecutivoVentas(consecutivo + 1);
+            sedeRepository.save(sede);
+            log.info("Consecutivo venta asignado: {} (próximo: {})", ventaId, consecutivo + 1);
 
-        Venta ventaGuardada = ventaRepository.save(venta);
+            venta = new Venta();
+            venta.setId(ventaId);
+            venta.setSede(sede);
+            venta.setCliente(cliente);
+            venta.setUsuario(usuario);
+            venta.setFecha(LocalDateTime.now());
+            venta.setObservaciones(registroDto.getObservaciones());
+            venta.setOrdenDeServicioId(registroDto.getOrdenDeServicioId());
+            venta.setEstado("PAGADA");
+            if (registroDto.getFormaPago() != null) venta.setFormaPago(registroDto.getFormaPago());
+            if (registroDto.getDescuento() != null) venta.setDescuento(registroDto.getDescuento());
+            else venta.setDescuento(java.math.BigDecimal.ZERO);
+            Venta ventaGuardada = ventaRepository.save(venta);
+            venta = ventaGuardada;
+            ventaCreada = true;
+        }
 
-        // ── 5. Crear detalles ────────────────────────────────────────────────
-        List<VentaDetalle> detalles = new java.util.ArrayList<>();
+        // ── 5. Crear y persistir detalles (si la venta ya existía, se anexan nuevos detalles
+        // y si un producto ya figura en la venta se aumenta la cantidad en vez de duplicar la línea)
+        java.util.List<VentaDetalle> nuevosGuardados = new java.util.ArrayList<>();
+
+        // Asegurar colección inicializada
+        if (venta.getDetalles() == null) {
+            venta.setDetalles(new java.util.ArrayList<>());
+        }
 
         for (VentaDetalleRegistroDto detalleDto : registroDto.getDetalles()) {
             if (detalleDto.getProductId() == null) {
@@ -174,9 +228,7 @@ public class VentasService {
                     + "'. Disponible: " + producto.getQuantity());
             }
 
-            detalles.add(new VentaDetalle(ventaGuardada, producto,
-                detalleDto.getCantidad(), detalleDto.getPrecioUnitario()));
-
+            // Reducir stock primero
             int cantidadInicial = producto.getQuantity();
             producto.setQuantity(producto.getQuantity() - detalleDto.getCantidad());
             productRepository.save(producto);
@@ -185,17 +237,80 @@ public class VentasService {
                 producto.getId(), cantidadInicial, producto.getQuantity(),
                 detalleDto.getPrecioUnitario(), detalleDto.getPrecioUnitario(),
                 "VC",
-                "Venta " + ventaId + " — cliente: " + cliente.getNombre() + " " + cliente.getApellido(),
+                "Venta " + venta.getId() + " — cliente: " + cliente.getNombre() + " " + cliente.getApellido(),
                 username,
-                ventaId
+                venta.getId()
             );
+
+            // Buscar si ya existe una línea para este producto en la venta
+            VentaDetalle detalleExistente = null;
+            for (VentaDetalle vd : venta.getDetalles()) {
+                if (vd.getProduct() != null && vd.getProduct().getId() != null
+                        && vd.getProduct().getId().equals(producto.getId())
+                        && (vd.getTipoItem() == null || vd.getTipoItem().equalsIgnoreCase("PRODUCTO"))) {
+                    detalleExistente = vd;
+                    break;
+                }
+            }
+
+            if (detalleExistente != null) {
+                // Aumentar cantidad y recalcular subtotal
+                int nuevaCantidad = detalleExistente.getCantidad() + detalleDto.getCantidad();
+                detalleExistente.setCantidad(nuevaCantidad);
+                java.math.BigDecimal precioRef = detalleExistente.getPrecioUnitario() != null
+                    ? detalleExistente.getPrecioUnitario() : detalleDto.getPrecioUnitario();
+                detalleExistente.setPrecioUnitario(precioRef != null ? precioRef : java.math.BigDecimal.ZERO);
+                detalleExistente.setSubtotal(detalleExistente.getPrecioUnitario().multiply(new java.math.BigDecimal(nuevaCantidad)));
+                VentaDetalle saved = ventaDetalleRepository.save(detalleExistente);
+                if (saved == null) saved = detalleExistente;
+            } else {
+                // Crear nueva línea y persistir
+                VentaDetalle detalle = new VentaDetalle(venta, producto,
+                    detalleDto.getCantidad(), detalleDto.getPrecioUnitario());
+                VentaDetalle detalleGuardado = ventaDetalleRepository.save(detalle);
+                if (detalleGuardado == null) detalleGuardado = detalle;
+                nuevosGuardados.add(detalleGuardado);
+            }
         }
 
-        ventaGuardada.setDetalles(detalles);
-        ventaRepository.save(ventaGuardada);
+        // Anexar nuevas líneas (las existentes ya están en la colección venta.getDetalles())
+        if (!nuevosGuardados.isEmpty()) {
+            venta.getDetalles().addAll(nuevosGuardados);
+        }
+        ventaRepository.save(venta);
 
-        log.info("Venta registrada exitosamente: {} en sede {}", ventaId, codigoSede);
-        return convertirADto(ventaGuardada);
+        log.info("Venta {} procesada para sede {} (creada: {})", venta.getId(), codigoSede, ventaCreada);
+        VentaDto resultado = convertirADto(venta);
+        resultado.setVentaCreada(ventaCreada);
+        return resultado;
+    }
+
+    /**
+     * Marca como facturadas las ventas pagadas asociadas a una orden cuando ésta se entrega.
+     */
+    public void facturarVentaPorOrden(String ordenId, String username) {
+        if (ordenId == null || ordenId.isBlank()) return;
+        List<Venta> ventas = ventaRepository.findByOrdenDeServicioId(ordenId);
+        for (Venta v : ventas) {
+            if ("ABIERTA".equals(v.getEstado())) {
+                throw new IllegalStateException("La venta " + v.getId() + " debe pagarse antes de entregar la orden");
+            }
+            if (!"PAGADA".equals(v.getEstado())) continue;
+            v.setEstado("FACTURADA");
+            ventaRepository.save(v);
+            log.info("Venta {} asociada a orden {} marcada como FACTURADA por {}", v.getId(), ordenId, username);
+        }
+    }
+
+    /** Confirma el pago de una venta abierta, sin permitir retrocesos de estado. */
+    public VentaDto pagarVenta(String ventaId) {
+        Venta venta = ventaRepository.findById(Objects.requireNonNull(ventaId, "ventaId"))
+            .orElseThrow(() -> new RuntimeException("Venta no encontrada: " + ventaId));
+        if (!"ABIERTA".equals(venta.getEstado())) {
+            throw new IllegalStateException("Solo se puede pagar una venta ABIERTA");
+        }
+        venta.setEstado("PAGADA");
+        return convertirADto(ventaRepository.save(venta));
     }
 
     /** Obtiene todas las ventas ordenadas por fecha descendente. */

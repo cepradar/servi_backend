@@ -101,10 +101,16 @@ public class JwtFilter extends OncePerRequestFilter {
 
                 User userEntity = optUser.get();
 
-                // Cargar UserDetails (construido por loadUserByUsername)
-                UserDetails userDetails = userService.loadUserByUsername(username);
+                // El JWT ya contiene la identidad. Validarlo con un UserDetails
+                // mínimo evita que un fallo secundario al cargar permisos convierta
+                // una sesión válida en 401 antes de evaluar @PreAuthorize.
+                UserDetails tokenUser = org.springframework.security.core.userdetails.User
+                    .withUsername(username)
+                    .password("")
+                    .authorities(java.util.List.of())
+                    .build();
 
-                if (!jwtUtil.validateToken(jwt, userDetails)) {
+                if (!jwtUtil.validateToken(jwt, tokenUser)) {
                     logger.warn("JWT validation failed for user: {}", username);
                     chain.doFilter(request, response);
                     return;
@@ -119,20 +125,20 @@ public class JwtFilter extends OncePerRequestFilter {
 
                 String roleName = userEntity.getRole().getName().trim();
 
-                // Preferimos permisos presentes en el token (si los incluye); si no, consultamos la BD
-                java.util.List<String> tokenPerms = jwtUtil.extractPermissions(jwt);
                 java.util.Collection authorities;
-                if (tokenPerms != null && !tokenPerms.isEmpty()) {
-                    java.util.Set<String> authNames = new java.util.LinkedHashSet<>();
-                    authNames.add("ROLE_" + roleName);
-                    tokenPerms.stream().filter(p -> p != null && !p.isBlank()).forEach(authNames::add);
-                    authorities = authNames.stream().map(org.springframework.security.core.authority.SimpleGrantedAuthority::new).collect(java.util.stream.Collectors.toList());
-                } else {
-                    authorities = permissionService != null ? permissionService.getAuthoritiesForRole(roleName) : java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + roleName));
+                try {
+                    // Los permisos actuales son la fuente de verdad; el claim perms
+                    // del JWT puede estar desactualizado después de cambiar roles.
+                    authorities = permissionService != null
+                            ? permissionService.getAuthoritiesForRole(roleName)
+                            : java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + roleName));
+                } catch (Exception permissionError) {
+                    logger.warn("No se pudieron cargar permisos para {}. Se conserva solo su rol.", username);
+                    authorities = java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + roleName));
                 }
 
                 UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
-                        userDetails,
+                        tokenUser,
                         null,
                         authorities);
 

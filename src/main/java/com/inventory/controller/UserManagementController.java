@@ -121,7 +121,7 @@ public class UserManagementController {
             if (userDto.getEmail() != null) createdUser.setEmail(userDto.getEmail());
             if (userDto.getFirstName() != null) createdUser.setFirstName(userDto.getFirstName());
             if (userDto.getLastName() != null) createdUser.setLastName(userDto.getLastName());
-            
+            if (userDto.getTelefono() != null) createdUser.setTelefono(userDto.getTelefono());
             userService.saveUser(createdUser);
             
             logger.debug("Usuario creado exitosamente: {}", userDto.getUsername());

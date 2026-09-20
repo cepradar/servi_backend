@@ -102,6 +102,44 @@ public class DocumentoGeneradorService {
         return jasperService.exportToPdf(report, params, new JREmptyDataSource(1));
     }
 
+    /**
+     * Genera el documento de entrega de una orden: el PDF de la orden seguido
+     * de la(s) factura(s) de las ventas asociadas ya facturadas, unidos en un
+     * solo archivo.
+     *
+     * @param ordenId ID de la orden de servicio
+     * @return bytes del PDF combinado
+     */
+    public byte[] generarDocumentoEntregaOrden(String ordenId) throws Exception {
+        List<byte[]> documentos = new java.util.ArrayList<>();
+        documentos.add(generarOrdenServicio(ordenId));
+
+        for (VentaDto venta : ventasService.obtenerVentasPorOrden(ordenId)) {
+            if ("FACTURADA".equals(venta.getEstado())) {
+                documentos.add(generarFactura(venta.getId()));
+            }
+        }
+
+        return documentos.size() == 1 ? documentos.get(0) : combinarPdfs(documentos);
+    }
+
+    /** Une varios PDFs (bytes) en un solo documento, en el orden recibido. */
+    private byte[] combinarPdfs(List<byte[]> pdfs) throws Exception {
+        var salida = new java.io.ByteArrayOutputStream();
+        var documento = new com.lowagie.text.Document();
+        var copiadora = new com.lowagie.text.pdf.PdfCopy(documento, salida);
+        documento.open();
+        for (byte[] pdf : pdfs) {
+            var lector = new com.lowagie.text.pdf.PdfReader(pdf);
+            for (int pagina = 1; pagina <= lector.getNumberOfPages(); pagina++) {
+                copiadora.addPage(copiadora.getImportedPage(lector, pagina));
+            }
+            lector.close();
+        }
+        documento.close();
+        return salida.toByteArray();
+    }
+
     // ═══════════════════════════════════════════════════════════════════════════
     // RESOLUCIÓN DE PLANTILLA
     // ═══════════════════════════════════════════════════════════════════════════

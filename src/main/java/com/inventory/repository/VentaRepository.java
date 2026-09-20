@@ -40,4 +40,7 @@ public interface VentaRepository extends JpaRepository<Venta, String> {
     List<Venta> findVentasByNombreComprador(@Param("nombre") String nombre);
 
     List<Venta> findByOrdenDeServicioId(String ordenDeServicioId);
+
+    @Query("SELECT v FROM Venta v WHERE v.ordenDeServicioId = :ordenId AND v.estado = 'ABIERTA' ORDER BY v.fecha DESC")
+    List<Venta> findOpenVentasByOrdenDeServicioId(@Param("ordenId") String ordenId);
 }
