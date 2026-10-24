@@ -74,6 +74,12 @@ public interface OrdenDeServicioRepository extends JpaRepository<OrdenDeServicio
            "ORDER BY s.fechaIngreso DESC")
     List<OrdenDeServicio> findByTecnicoAsignadoUsername(@Param("username") String username);
 
+    @Query("SELECT s FROM OrdenDeServicio s " +
+           "WHERE s.tecnicoAsignado.username = :username " +
+           "AND s.entregado = true " +
+           "ORDER BY s.fechaIngreso DESC")
+    List<OrdenDeServicio> findEntregadasByTecnicoUsername(@Param("username") String username);
+
     /**
      * Devuelve órdenes listas para entregar: estado = LISTA o REPARADA y todos
      * sus servicios activos marcados como reparados.

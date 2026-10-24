@@ -138,14 +138,38 @@ public class DashboardService {
         return admin;
     }
 
+    private Map<String,Object> toTechServiceMap(com.inventory.model.OrdenDeServicio s) {
+        Map<String,Object> m = new HashMap<>();
+        var c = s.getCliente();
+        var eq = s.getClienteElectrodomestico();
+        m.put("id", s.getId());
+        m.put("cliente", c != null ? ((c.getNombre() != null ? c.getNombre() : "") + " " + (c.getApellido() != null ? c.getApellido() : "")).trim() : "");
+        m.put("telefono", c != null ? c.getTelefono() : null);
+        String equipo = "";
+        if (eq != null) {
+            equipo = String.join(" ",
+                eq.getElectrodomesticoTipo() != null ? eq.getElectrodomesticoTipo() : "",
+                eq.getMarcaElectrodomestico() != null && eq.getMarcaElectrodomestico().getNombre() != null ? eq.getMarcaElectrodomestico().getNombre() : "",
+                eq.getElectrodomesticoModelo() != null ? eq.getElectrodomesticoModelo() : "").trim().replaceAll("\\s+", " ");
+        }
+        m.put("equipo", equipo);
+        m.put("falla", s.getDescripcionProblema());
+        m.put("fechaIngreso", s.getFechaIngreso());
+        m.put("estado", s.getEstado() != null ? s.getEstado().getNombre() : "");
+        return m;
+    }
+
     private Map<String,Object> buildTechDashboard(String username) {
         Map<String,Object> tech = new HashMap<>();
         // Services assigned to technician and pending
         var assigned = ordenDeServicioRepository.findByTecnicoAsignadoUsername(username);
         var pendientes = ordenDeServicioRepository.findServiciosPendientes();
 
-        tech.put("assignedServices", assigned.stream().map(s -> Map.of("id", s.getId(), "cliente", s.getCliente() != null ? (s.getCliente().getNombre() + " " + s.getCliente().getApellido()).trim() : "", "fechaIngreso", s.getFechaIngreso(), "estado", s.getEstado() != null ? s.getEstado().getNombre() : "")).collect(Collectors.toList()));
-        tech.put("pendingServices", pendientes.stream().map(s -> Map.of("id", s.getId(), "cliente", s.getCliente() != null ? (s.getCliente().getNombre() + " " + s.getCliente().getApellido()).trim() : "", "fechaIngreso", s.getFechaIngreso(), "estado", s.getEstado() != null ? s.getEstado().getNombre() : "")).collect(Collectors.toList()));
+        var entregadas = ordenDeServicioRepository.findEntregadasByTecnicoUsername(username);
+
+        tech.put("assignedServices", assigned.stream().map(this::toTechServiceMap).collect(Collectors.toList()));
+        tech.put("completedServices", entregadas.stream().map(this::toTechServiceMap).collect(Collectors.toList()));
+        tech.put("pendingServices", pendientes.stream().map(this::toTechServiceMap).collect(Collectors.toList()));
 
         // Earnings and counts: services last month / this month
         YearMonth now = YearMonth.now();
