@@ -24,7 +24,7 @@ public class ClienteDto {
     private String ciudadCod;
     private String departamento;
     private String observaciones;
-
+    private java.time.LocalDateTime fechaCreacion;
     public ClienteDto(Cliente cliente) {
         this.id  = cliente.getId();
         this.nit = cliente.getNit();
@@ -47,7 +47,7 @@ public class ClienteDto {
         this.direccion   = cliente.getDireccion();
         this.activo      = cliente.getActivo();
         this.email       = cliente.getEmail();
-
+        this.fechaCreacion = cliente.getFechaCreacion();
         if (cliente.getCiudadObj() != null) {
             this.ciudadCod = cliente.getCiudadObj().getCiudadCod();
             this.ciudad    = cliente.getCiudadObj().getNombre();

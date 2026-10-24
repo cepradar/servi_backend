@@ -242,7 +242,7 @@ public class OrdenDeServicioController {
      * ADMIN puede descargar cualquier orden; TECNICO solo las asignadas a él.
      */
     @GetMapping("/{id}/pdf")
-    @PreAuthorize("hasAuthority('orders.read')")
+    @PreAuthorize("hasAnyAuthority('orders.pdf','orders.read')")
     public ResponseEntity<byte[]> descargarPdf(@PathVariable String id, Authentication auth) {
         try {
             // Validar acceso para técnicos: solo pueden descargar su propia orden
@@ -272,32 +272,18 @@ public class OrdenDeServicioController {
     }
 
     /**
-     * Genera el documento de entrega: PDF de la orden + factura(s) de las
-     * ventas asociadas ya facturadas, unidos en un solo archivo.
-     * Pensado para usarse inmediatamente después de confirmar la entrega.
+     * PDF de entrega: facturas de las ventas asociadas (si existen) + PDF de la orden.
      */
-    @GetMapping("/{id}/entrega-pdf")
-    @PreAuthorize("hasAnyAuthority('orders.update','orders.pdf')")
+    @GetMapping("/{id}/pdf-entrega")
+    @PreAuthorize("hasAuthority('orders.update')")
     public ResponseEntity<byte[]> descargarPdfEntrega(@PathVariable String id, Authentication auth) {
         try {
-            boolean isTecnico = auth.getAuthorities().stream()
-                    .anyMatch(a -> a.getAuthority().equals("ROLE_TECNICO"));
-            if (isTecnico) {
-                OrdenDeServicioDto orden = service.obtenerServicioPorId(id);
-                if (orden.getTecnicoAsignadoUsername() == null
-                        || !orden.getTecnicoAsignadoUsername().equals(auth.getName())) {
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-                }
-            }
-
-            byte[] pdfBytes = documentoGeneradorService.generarDocumentoEntregaOrden(id);
+            byte[] pdfBytes = documentoGeneradorService.generarPdfEntrega(id);
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_PDF);
-            headers.setContentDispositionFormData("attachment", "entrega-orden-" + id + ".pdf");
+            headers.setContentDispositionFormData("attachment", "entrega-" + id + ".pdf");
             headers.setContentLength(pdfBytes.length);
-
-            log.info("PDF de entrega generado para orden {} por {}", id, auth.getName());
             return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
         } catch (Exception e) {
             log.error("Error al generar PDF de entrega para orden {}: {}", id, e.getMessage());

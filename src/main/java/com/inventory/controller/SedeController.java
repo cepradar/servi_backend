@@ -26,8 +26,6 @@ public class SedeController {
     @Autowired
     private SedeService sedeService;
 
-    // ── CRUD Sedes (solo ADMIN) ──────────────────────────────────────────────
-
     @PostMapping
     @PreAuthorize("hasAuthority('config.company.write')")
     public ResponseEntity<?> crearSede(@Valid @RequestBody SedeRegistroDto dto) {

@@ -103,41 +103,32 @@ public class DocumentoGeneradorService {
     }
 
     /**
-     * Genera el documento de entrega de una orden: el PDF de la orden seguido
-     * de la(s) factura(s) de las ventas asociadas ya facturadas, unidos en un
-     * solo archivo.
-     *
-     * @param ordenId ID de la orden de servicio
-     * @return bytes del PDF combinado
+     * Genera un único PDF con las facturas de las ventas facturadas de la orden
+     * (si existen) seguidas del PDF de la orden de servicio.
      */
-    public byte[] generarDocumentoEntregaOrden(String ordenId) throws Exception {
+    public byte[] generarPdfEntrega(String ordenId) throws Exception {
         List<byte[]> documentos = new java.util.ArrayList<>();
-        documentos.add(generarOrdenServicio(ordenId));
-
         for (VentaDto venta : ventasService.obtenerVentasPorOrden(ordenId)) {
             if ("FACTURADA".equals(venta.getEstado())) {
                 documentos.add(generarFactura(venta.getId()));
             }
         }
+        documentos.add(generarOrdenServicio(ordenId));
 
-        return documentos.size() == 1 ? documentos.get(0) : combinarPdfs(documentos);
-    }
-
-    /** Une varios PDFs (bytes) en un solo documento, en el orden recibido. */
-    private byte[] combinarPdfs(List<byte[]> pdfs) throws Exception {
-        var salida = new java.io.ByteArrayOutputStream();
-        var documento = new com.lowagie.text.Document();
-        var copiadora = new com.lowagie.text.pdf.PdfCopy(documento, salida);
-        documento.open();
-        for (byte[] pdf : pdfs) {
-            var lector = new com.lowagie.text.pdf.PdfReader(pdf);
-            for (int pagina = 1; pagina <= lector.getNumberOfPages(); pagina++) {
-                copiadora.addPage(copiadora.getImportedPage(lector, pagina));
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        com.lowagie.text.Document document = new com.lowagie.text.Document();
+        com.lowagie.text.pdf.PdfCopy copy = new com.lowagie.text.pdf.PdfCopy(document, out);
+        document.open();
+        for (byte[] bytes : documentos) {
+            com.lowagie.text.pdf.PdfReader reader = new com.lowagie.text.pdf.PdfReader(bytes);
+            for (int i = 1; i <= reader.getNumberOfPages(); i++) {
+                copy.addPage(copy.getImportedPage(reader, i));
             }
-            lector.close();
+            copy.freeReader(reader);
+            reader.close();
         }
-        documento.close();
-        return salida.toByteArray();
+        document.close();
+        return out.toByteArray();
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
