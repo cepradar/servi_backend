@@ -84,6 +84,11 @@ public class DocumentoGeneradorService {
         Optional<Factura> fe = facturacionService.buscarPorVenta(ventaId);
         if (fe.isPresent()) return generarFacturaElectronica(fe.get());
 
+        return generarDocumentoVenta(ventaId);
+    }
+
+    /** Genera el reporte operativo base de una venta, sin sustituirlo por la FE. */
+    public byte[] generarDocumentoVenta(String ventaId) throws Exception {
         VentaDto venta = ventasService.obtenerVentaPorId(ventaId);
         Map<String, String> empresa = buildEmpresaMap();
 
@@ -362,7 +367,7 @@ public class DocumentoGeneradorService {
         p.put("EMPRESA_EMAIL",     safeGet(empresa, "email", ""));
         // Orden
         p.put("ORDEN_ID",          nvl(orden.getId()));
-        p.put("ORDEN_ESTADO",      nvl(orden.getEstado()));
+        p.put("ORDEN_ESTADO",      estadoOrdenParaReporte(orden));
         p.put("ORDEN_FECHA_INGRESO", orden.getFechaIngreso() != null
                 ? orden.getFechaIngreso().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) : "");
         p.put("ORDEN_FECHA_SALIDA", orden.getFechaSalida() != null
@@ -446,6 +451,30 @@ public class DocumentoGeneradorService {
         p.put("TECNICO_NOMBRE",        nvl(orden.getTecnicoAsignadoNombre()));
         p.put("RECEPCIONISTA_NOMBRE",  nvl(orden.getUsuarioNombre()));
         return p;
+    }
+
+    private String estadoOrdenParaReporte(OrdenDeServicioDto orden) {
+        String estado = nvl(orden.getEstado()).trim().toUpperCase(java.util.Locale.ROOT);
+        String estadoFacturacion = nvl(orden.getEstadoFacturacion()).trim().toUpperCase(java.util.Locale.ROOT);
+
+        if ("FACTURADA_FE".equals(estadoFacturacion)) {
+            return "CERRADA - FACTURADA";
+        }
+        if (orden.isEntregado() && orden.isPagoConfirmado()) {
+            return "CERRADA - PAGADA";
+        }
+        if (orden.isEntregado() || "ENTREGADO".equals(estado)
+                || "ORDEN_SERVICIO_ENTREGADA".equals(estado)) {
+            return "CERRADA";
+        }
+        if ("ORDEN_SERVICIO_CANCELADA".equals(estado) || "CANCELADO".equals(estado)) {
+            return "CANCELADA";
+        }
+        if ("ORDEN_SERVICIO_CREADA".equals(estado) || "CREADA".equals(estado)
+                || "RECIBIDO".equals(estado)) {
+            return "CREADA";
+        }
+        return "EN PROCESO";
     }
 
     private String trim(String s) {

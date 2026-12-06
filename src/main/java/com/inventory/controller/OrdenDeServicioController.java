@@ -18,6 +18,7 @@ import jakarta.validation.Valid;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/servicios-reparacion")
@@ -302,9 +303,15 @@ public class OrdenDeServicioController {
     @PreAuthorize("hasAnyAuthority('orders.pdf','orders.read')")
     public ResponseEntity<byte[]> descargarPdf(@PathVariable String id, Authentication auth) {
         try {
-            // Validar acceso para técnicos: solo pueden descargar su propia orden
+            // El creador necesita imprimir el comprobante antes de que exista una asignación técnica.
             if (!isAdmin(auth)) {
-                service.validarAccesoOrden(id, auth.getName());
+                OrdenDeServicioDto orden = service.obtenerServicioPorId(id);
+                boolean esCreador = Objects.equals(auth.getName(), orden.getUsuarioUsername());
+                boolean esTecnicoAsignado = Objects.equals(auth.getName(), orden.getTecnicoAsignadoUsername());
+                if (!esCreador && !esTecnicoAsignado) {
+                    throw new org.springframework.security.access.AccessDeniedException(
+                            "Solo el creador o técnico asignado puede imprimir esta orden");
+                }
             }
 
             byte[] pdfBytes = documentoGeneradorService.generarOrdenServicio(id);

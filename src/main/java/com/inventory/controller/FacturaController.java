@@ -62,4 +62,29 @@ public class FacturaController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
+
+    @GetMapping("/documento-base/{ventaId}")
+    @PreAuthorize("hasAuthority('sales.invoice.pdf') and hasAnyRole('ADMIN', 'TECNICO')")
+    public ResponseEntity<?> generarDocumentoBaseVenta(@PathVariable String ventaId, Authentication auth) {
+        try {
+            boolean isTecnico = auth.getAuthorities().stream()
+                    .anyMatch(a -> a.getAuthority().equals("ROLE_TECNICO"));
+            if (isTecnico) {
+                VentaDto venta = ventasService.obtenerVentaPorId(ventaId);
+                if (!auth.getName().equals(venta.getUsuarioUsername())) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+                }
+            }
+
+            byte[] pdf = documentoGeneradorService.generarDocumentoVenta(ventaId);
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_PDF);
+            headers.setContentDispositionFormData("attachment", "documento-venta-" + ventaId + ".pdf");
+            headers.setContentLength(pdf.length);
+            return new ResponseEntity<>(pdf, headers, HttpStatus.OK);
+        } catch (Exception e) {
+            log.error("Error al generar documento base de venta {}: {}", ventaId, e.getClass().getSimpleName());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
 }
