@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.http.ResponseEntity;
@@ -46,12 +47,17 @@ public class UserController {
     @Value("${app.allowDebugToken:false}")
     private boolean allowDebugToken;
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/register")
-    public User registerUser(@RequestBody RegisterRequest registerRequest) {
+    public ResponseEntity<?> registerUser(@RequestBody RegisterRequest registerRequest) {
         //Convertir la solicitud a Dto
         UpdatePswUserDto actualizarPSWUsuarioDto = new UpdatePswUserDto(registerRequest.getUsername(), registerRequest.getPassword(), registerRequest.getRole());
-        // Registrar un nuevo usuario con nombre de usuario, contraseña y rol
-        return userService.registerUser(actualizarPSWUsuarioDto);
+        try {
+            User createdUser = userService.registerUser(actualizarPSWUsuarioDto);
+            return ResponseEntity.status(HttpStatus.CREATED).body(new UserDto(createdUser));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
+        }
     }
 
     @PostMapping("/register-client")
@@ -117,10 +123,6 @@ public class UserController {
     public Map<String, String> login(@RequestBody LoginRequest loginRequest) throws Exception {
         String normalizedUsername = loginRequest.getUsername() != null ? loginRequest.getUsername().trim() : null;
 
-        // Log para imprimir el cuerpo de la solicitud de login
-        logger.info("Cuerpo de la solicitud de login: username={}, password={}",
-                normalizedUsername, loginRequest.getPassword());
-
         Optional<UserDto> user;
         try {
             // Autenticación del usuario
@@ -134,7 +136,7 @@ public class UserController {
             }
 
         } catch (AuthenticationException e) {
-            throw new Exception("Credenciales inválidas: " + e.getMessage());
+            throw new Exception("Credenciales inválidas");
         }
 
         // Obtener el rol del usuario autenticado
@@ -143,9 +145,6 @@ public class UserController {
         // Obtener permisos activos del rol y generar token JWT que los incluya
         java.util.List<String> perms = permissionService.getActivePermissionCodes(role);
         String token = jwtUtil.generateToken(user.get().getUsername(), role, perms);
-
-        // Log del token generado
-        logger.info("Token generado para el usuario {}: {}", user.get().getUsername(), token);
 
         return buildAuthResponse(user.get(), token, "Inicio de sesión exitoso");
     }
@@ -214,7 +213,15 @@ public class UserController {
     }
 
     @GetMapping("/profile-picture/{username}")
-    public ResponseEntity<byte[]> getProfilePicture(@PathVariable String username) {
+    public ResponseEntity<byte[]> getProfilePicture(@PathVariable String username, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        boolean isClient = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_CLIENTE".equals(authority.getAuthority()));
+        if (isClient && !authentication.getName().equalsIgnoreCase(username)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         var picture = userService.getProfilePicture(username);
         
         if (picture.isPresent() && picture.get().length > 0) {

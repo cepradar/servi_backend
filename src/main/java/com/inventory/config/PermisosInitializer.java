@@ -44,6 +44,8 @@ public class PermisosInitializer implements CommandLineRunner {
             new String[] { "inventory.update", "Editar productos", "inventory", null, "update" },
             new String[] { "inventory.delete", "Eliminar productos", "inventory", null, "delete" },
             new String[] { "inventory.export", "Exportar inventario", "inventory", null, "export" },
+            // ecommerce
+            new String[] { "ecommerce.read", "Ver Ecommerce", "ecommerce", null, "read" },
             // clients
             new String[] { "clients.read", "Ver clientes", "clients", null, "read" },
             new String[] { "clients.create", "Crear clientes", "clients", null, "create" },
@@ -61,6 +63,16 @@ public class PermisosInitializer implements CommandLineRunner {
             new String[] { "orders.delete", "Eliminar órdenes", "orders", null, "delete" },
             new String[] { "orders.assign_tech", "Asignar técnico", "orders", null, "assign_tech" },
             new String[] { "orders.pdf", "Generar PDF de orden", "orders", "documents", "pdf" },
+            new String[] { "orders.void", "Anular órdenes", "orders", null, "void" },
+            // facturación electrónica
+            new String[] { "invoices.read", "Ver facturas electrónicas", "invoices", null, "read" },
+            new String[] { "invoices.create", "Emitir facturas electrónicas", "invoices", null, "create" },
+            new String[] { "invoices.update", "Editar / reintentar facturas", "invoices", null, "update" },
+            new String[] { "invoices.delete", "Eliminar facturas", "invoices", null, "delete" },
+            new String[] { "invoices.pdf", "Descargar PDF de factura", "invoices", "documents", "pdf" },
+            new String[] { "invoices.xml", "Descargar XML de factura", "invoices", "documents", "xml" },
+            new String[] { "invoices.resend", "Reintentar envío a la DIAN", "invoices", null, "resend" },
+            new String[] { "invoices.email", "Enviar factura por correo", "invoices", null, "email" },
             // audit
             new String[] { "audit.read", "Ver auditoría", "audit", null, "read" },
             new String[] { "audit.export", "Exportar auditoría", "audit", null, "export" },
@@ -94,6 +106,11 @@ public class PermisosInitializer implements CommandLineRunner {
                     "update" },
             new String[] { "config.product-cat.delete", "Eliminar categorías de productos", "config", "product-cat",
                     "delete" },
+            // config — categorías de servicios
+            new String[] { "config.service-cat.read", "Ver categorías de servicios", "config", "service-cat", "read" },
+            new String[] { "config.service-cat.create", "Crear categorías de servicios", "config", "service-cat", "create" },
+            new String[] { "config.service-cat.update", "Editar categorías de servicios", "config", "service-cat", "update" },
+            new String[] { "config.service-cat.delete", "Eliminar categorías de servicios", "config", "service-cat", "delete" },
             // config — permisos por rol
             new String[] { "config.roles.read", "Ver permisos por rol", "config", "roles", "read" },
             new String[] { "config.roles.write", "Gestionar permisos por rol", "config", "roles", "write" },
@@ -133,7 +150,11 @@ public class PermisosInitializer implements CommandLineRunner {
             new String[] { "inventory.stock.update", "Ajustar stock por sede", "inventory", "stock", "update" },
             // config — configuración global
             new String[] { "config.global.read", "Ver configuración global", "config", "global", "read" },
-            new String[] { "config.global.write", "Editar configuración global", "config", "global", "write" });
+            new String[] { "config.global.write", "Editar configuración global", "config", "global", "write" },
+            // config — facturación (activación, prefijo y consecutivo)
+            new String[] { "config.billing.read", "Ver configuración de facturación", "config", "billing", "read" },
+            new String[] { "config.billing.write", "Editar configuración de facturación", "config", "billing",
+                    "write" });
 
     /** Permisos asignados por defecto a cada rol */
     private static final Map<String, List<String>> ROLE_DEFAULTS = Map.of(
@@ -144,8 +165,9 @@ public class PermisosInitializer implements CommandLineRunner {
                     "orders.pdf", "audit.read",
                     "reports.read", "reports.preview",
                     "services.read",
-                    "config.user-types.read", "config.appliance-cat.read", "config.product-cat.read"),
-            "CLIENTE", List.of("inventory.read", "orders.read", "sales.read"));
+                    "config.user-types.read", "config.appliance-cat.read", "config.product-cat.read",
+                    "config.service-cat.read"),
+            "CLIENTE", List.of("ecommerce.read"));
 
     @Override
     public void run(String... args) {
@@ -178,28 +200,22 @@ public class PermisosInitializer implements CommandLineRunner {
             if (role == null)
                 continue;
 
+            boolean added = false;
             for (String[] entry : CATALOG) {
                 String code = entry[0];
                 Permisos permiso = permisosRepo.findByCode(code).orElse(null);
                 if (permiso == null)
                     continue;
 
-                
-                rolePermissionRepo
-                        .findByRoleNameAndPermissionCode(
-                                roleName,
-                                code)
-                        .orElseGet(() -> {
-
-                            boolean defaultActive = activeCodes.contains(code);
-
-                            return rolePermissionRepo.save(
-                                    new RolePermission(
-                                            role,
-                                            permiso,
-                                            defaultActive,
-                                            "system"));
-                        });
+                if (rolePermissionRepo.findByRoleNameAndPermissionCode(roleName, code).isEmpty()) {
+                    rolePermissionRepo.save(new RolePermission(role, permiso, activeCodes.contains(code), "system"));
+                    added = true;
+                }
+            }
+            // Invalida la caché de permisos del rol para que los nuevos se apliquen sin re-login del rol
+            if (added) {
+                role.incrementPermissionsVersion();
+                rolesRepo.save(role);
             }
         }
     }

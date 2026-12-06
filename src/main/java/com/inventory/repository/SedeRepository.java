@@ -22,6 +22,8 @@ public interface SedeRepository extends JpaRepository<Sede, String> {
 
     List<Sede> findByNombreContainingIgnoreCase(String nombre);
 
+    boolean existsByEnvaseFacturacionId(Long envaseId);
+
     /**
      * Obtiene la sede con LOCK PESSIMISTIC_WRITE para garantizar que el incremento
      * de consecutivos sea thread-safe bajo concurrencia alta.

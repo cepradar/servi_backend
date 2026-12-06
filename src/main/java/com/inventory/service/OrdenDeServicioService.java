@@ -25,6 +25,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -81,6 +82,12 @@ public class OrdenDeServicioService {
 
     @Autowired
     private VentasService ventasService;
+
+    @Autowired
+    private FacturacionElectronicaService facturacionElectronicaService;
+
+    @Autowired
+    private FacturacionConfigService facturacionConfigService;
 
         @Transactional(readOnly = true)
         public java.util.Map<String, Object> listarFormData() {
@@ -217,9 +224,19 @@ public class OrdenDeServicioService {
         return convertirADto(guardado);
     }
 
-    public OrdenDeServicioDto actualizarServicio(String id, OrdenDeServicioDto dto) {
+    public OrdenDeServicioDto actualizarServicio(String id, OrdenDeServicioDto dto,
+                                                  String usernameLogeado, boolean isAdmin) {
         OrdenDeServicio servicio = servicioRepository.findById(Objects.requireNonNull(id, "id"))
                 .orElseThrow(() -> new RuntimeException("Servicio de reparación no encontrado: " + id));
+
+        if (!isAdmin) {
+            validarTecnicoAsignado(servicio, usernameLogeado);
+            String requestedTechnician = dto.getTecnicoAsignadoUsername();
+            if (requestedTechnician != null
+                    && !requestedTechnician.equals(servicio.getTecnicoAsignado().getUsername())) {
+                throw new AccessDeniedException("Solo ADMIN puede cambiar el técnico asignado");
+            }
+        }
 
         if (dto.getTipoServicio() != null) {
             servicio.setTipoServicio(dto.getTipoServicio());
@@ -285,6 +302,19 @@ public class OrdenDeServicioService {
         return convertirADto(servicio);
     }
 
+    public void validarAccesoOrden(String id, String username) {
+        OrdenDeServicio servicio = servicioRepository.findById(Objects.requireNonNull(id, "id"))
+                .orElseThrow(() -> new RuntimeException("Servicio de reparación no encontrado: " + id));
+        validarTecnicoAsignado(servicio, username);
+    }
+
+    private void validarTecnicoAsignado(OrdenDeServicio servicio, String username) {
+        if (servicio.getTecnicoAsignado() == null
+                || !Objects.equals(servicio.getTecnicoAsignado().getUsername(), username)) {
+            throw new AccessDeniedException("Solo puedes acceder a órdenes asignadas a ti");
+        }
+    }
+
     public List<OrdenDeServicioDto> obtenerServiciosPorCliente(String clienteId) {
         return servicioRepository.findByClienteId(clienteId).stream()
                 .map(this::convertirADto)
@@ -313,9 +343,14 @@ public class OrdenDeServicioService {
                 .collect(Collectors.toList());
     }
 
-    public OrdenDeServicioDto cambiarEstado(String id, String nuevoEstado, String usernameLogeado) {
+    public OrdenDeServicioDto cambiarEstado(String id, String nuevoEstado, String usernameLogeado,
+                                             boolean isAdmin) {
         OrdenDeServicio servicio = servicioRepository.findById(Objects.requireNonNull(id, "id"))
                 .orElseThrow(() -> new RuntimeException("Servicio de reparación no encontrado: " + id));
+
+        if (!isAdmin) {
+            validarTecnicoAsignado(servicio, usernameLogeado);
+        }
 
         String estadoAnterior = servicio.getEstado() != null ? servicio.getEstado().getNombre() : "-";
         String estadoNormalizado = normalizarEstado(nuevoEstado);
@@ -345,8 +380,28 @@ public class OrdenDeServicioService {
 
     public List<OrdenDeServicioDto> obtenerServiciosPendientes() {
         return servicioRepository.findServiciosPendientes().stream()
+                .filter(OrdenDeServicio::isActivo)
                 .map(this::convertirADto)
                 .collect(Collectors.toList());
+    }
+
+    /** Anula la orden (activo = false). No se permite si ya fue entregada/facturada. */
+    public OrdenDeServicioDto anularOrden(String id, String username, boolean isAdmin) {
+        OrdenDeServicio orden = servicioRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Orden no encontrada: " + id));
+        if (!isAdmin) {
+            validarTecnicoAsignado(orden, username);
+        }
+        if (!orden.isActivo()) {
+            throw new IllegalStateException("La orden ya está anulada");
+        }
+        if (orden.isEntregado() || facturacionElectronicaService.buscarPorOrden(id).isPresent()) {
+            throw new IllegalStateException("No se puede anular una orden entregada o ya facturada");
+        }
+        orden.setActivo(false);
+        servicioRepository.save(orden);
+        log.info("Orden {} anulada por {}", id, username);
+        return convertirADto(orden);
     }
 
     /**
@@ -355,6 +410,7 @@ public class OrdenDeServicioService {
      */
     public List<OrdenDeServicioDto> obtenerOrdenesParaAsignar() {
         return servicioRepository.findOrdenesParaAsignar().stream()
+                .filter(OrdenDeServicio::isActivo)
                 .map(this::convertirADto)
                 .collect(Collectors.toList());
     }
@@ -365,6 +421,7 @@ public class OrdenDeServicioService {
     public List<OrdenDeServicioDto> obtenerOrdenesParaEntregar() {
         Map<String, String> mapaEstados = buildMapaEstados();
         return servicioRepository.findOrdenesParaEntregar().stream()
+                .filter(OrdenDeServicio::isActivo)
                 .map(s -> convertirADto(s, mapaEstados))
                 .collect(Collectors.toList());
     }
@@ -417,6 +474,7 @@ public class OrdenDeServicioService {
      */
     public List<OrdenDeServicioDto> obtenerMisOrdenes(String username) {
         return servicioRepository.findByTecnicoAsignadoUsername(username).stream()
+                .filter(OrdenDeServicio::isActivo)
                 .map(this::convertirADto)
                 .collect(Collectors.toList());
     }
@@ -471,15 +529,88 @@ public class OrdenDeServicioService {
         return convertirADto(actualizado);
     }
 
+    public BigDecimal calcularMontoPendientePago(String ordenId) {
+        OrdenDeServicio orden = servicioRepository.findById(Objects.requireNonNull(ordenId, "id"))
+                .orElseThrow(() -> new RuntimeException("Orden no encontrada: " + ordenId));
+        BigDecimal servicios = orden.getDetalle() == null ? BigDecimal.ZERO : orden.getDetalle().stream()
+                .filter(OrdenDeServicioDetalle::isActivo)
+                .map(detalle -> {
+                    int cantidad = detalle.getCantidad() == null ? 1 : detalle.getCantidad();
+                    BigDecimal precio = detalle.getPrecioUnitario() == null
+                            ? BigDecimal.ZERO : detalle.getPrecioUnitario();
+                    return precio.multiply(BigDecimal.valueOf(cantidad));
+                })
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return servicios.add(ventasService.calcularTotalVentasAbiertasOrden(ordenId));
+    }
+
+    public OrdenDeServicioDto confirmarPagoOrden(String id, String formaPago,
+                                                   String usernameLogeado, boolean isAdmin) {
+        OrdenDeServicio orden = servicioRepository.findByIdParaActualizacion(Objects.requireNonNull(id, "id"))
+                .orElseThrow(() -> new RuntimeException("Orden no encontrada: " + id));
+        validarAccesoPagoOrden(orden, usernameLogeado, isAdmin);
+        if (orden.isEntregado()) {
+            throw new IllegalStateException("La orden ya fue entregada.");
+        }
+        if (orden.isPagoConfirmado()) {
+            throw new IllegalStateException("La orden ya tiene un pago confirmado.");
+        }
+        String normalizada = formaPago == null ? "" : formaPago.trim().toUpperCase();
+        if (!List.of("EFECTIVO", "TARJETA", "TRANSFERENCIA").contains(normalizada)) {
+            throw new IllegalArgumentException("Forma de pago no válida: " + formaPago);
+        }
+        marcarPagoOrdenAprobado(id, normalizada);
+        return convertirADto(servicioRepository.findById(id).orElseThrow());
+    }
+
+    public OrdenDeServicio prepararPagoNequiOrden(String id, String username, boolean isAdmin) {
+        OrdenDeServicio orden = servicioRepository.findByIdParaActualizacion(id)
+                .orElseThrow(() -> new RuntimeException("Orden no encontrada: " + id));
+        validarAccesoPagoOrden(orden, username, isAdmin);
+        if (orden.isEntregado()) {
+            throw new IllegalStateException("La orden ya fue entregada.");
+        }
+        return orden;
+    }
+
+    public void confirmarPagoNequiOrden(String id) {
+        marcarPagoOrdenAprobado(id, "NEQUI");
+    }
+
+    public void marcarPagoOrdenAprobado(String id, String formaPago) {
+        OrdenDeServicio orden = servicioRepository.findByIdParaActualizacion(id)
+                .orElseThrow(() -> new RuntimeException("Orden no encontrada: " + id));
+        if (orden.isPagoConfirmado() && orden.getFormaPago() != null
+                && orden.getFormaPago().equals(formaPago)) {
+            return;
+        }
+        ventasService.confirmarVentasAbiertasDeOrden(id, formaPago);
+        orden.setFormaPago(formaPago);
+        orden.setPagoConfirmado(true);
+        orden.setFechaPagoConfirmado(LocalDateTime.now());
+        servicioRepository.save(orden);
+    }
+
+    public void validarAccesoPagoOrden(OrdenDeServicio orden, String username, boolean isAdmin) {
+        if (!isAdmin) validarTecnicoAsignado(orden, username);
+    }
+
     /**
      * Marca una orden como ENTREGADA. Accesible para ADMIN y TECNICO.
      */
-    public OrdenDeServicioDto entregarOrden(String id, String usernameLogeado) {
+    public OrdenDeServicioDto entregarOrden(String id, String usernameLogeado, boolean isAdmin) {
         OrdenDeServicio servicio = servicioRepository.findById(Objects.requireNonNull(id, "id"))
                 .orElseThrow(() -> new RuntimeException("Orden no encontrada: " + id));
+        if (!isAdmin) {
+            validarTecnicoAsignado(servicio, usernameLogeado);
+        }
         validarTodosLosServiciosReparados(servicio);
-        OrdenDeServicioDto dto = cambiarEstado(id, "ENTREGADO", usernameLogeado);
-        // La entrega solo puede completar ventas PAGADA y no permite dejar ventas ABIERTA.
+        if (!servicio.isPagoConfirmado()) {
+            throw new IllegalStateException("Debe confirmar el pago de la orden antes de entregarla.");
+        }
+        ventasService.validarPagosOrdenParaEntrega(id);
+        OrdenDeServicioDto dto = cambiarEstado(id, "ENTREGADO", usernameLogeado, isAdmin);
+        // La entrega completa las ventas operativas; la decisión DIAN se procesa después del commit.
         ventasService.facturarVentaPorOrden(id, usernameLogeado);
         return dto;
     }
@@ -520,6 +651,11 @@ public class OrdenDeServicioService {
         dto.setCostoServicio(servicio.getCostoServicio());
         dto.setCostoRepuestos(servicio.getCostoRepuestos());
         dto.setTotalCosto(servicio.getTotalCosto());
+        dto.setFormaPago(servicio.getFormaPago());
+        dto.setPagoConfirmado(servicio.isPagoConfirmado());
+        dto.setFechaPagoConfirmado(servicio.getFechaPagoConfirmado());
+        dto.setEstadoFacturacion(servicio.getEstadoFacturacion().name());
+        dto.setMotivoErrorDian(servicio.getMotivoErrorDian());
         // Resolver tipo_evento.nombre: usar mapa precargado si está disponible
         String codigoEstado = servicio.getEstado() != null ? servicio.getEstado().getId() : null;
         String nombreEstado = (mapaEstados != null && codigoEstado != null && mapaEstados.containsKey(codigoEstado))
@@ -640,6 +776,7 @@ public class OrdenDeServicioService {
 
     private OrdenDeServicioDetalle crearDetalleServicio(OrdenDeServicio orden, Servicio servicio, int regServicio,
                                                         OrdenDeServicioDetalleDto detalleDto, String usernameLogeado) {
+        validarServicioParaElectrodomestico(orden, servicio);
         OrdenDeServicioDetalle detalle = new OrdenDeServicioDetalle();
         detalle.setId(generarDetalleServicioId());
         detalle.setOrdenDeServicio(orden);
@@ -651,6 +788,18 @@ public class OrdenDeServicioService {
         detalle.setCierreTecnico(detalleDto.getCierreTecnico());
         detalle.setUsuarioRegistro(usernameLogeado);
         return detalle;
+    }
+
+    private void validarServicioParaElectrodomestico(OrdenDeServicio orden, Servicio servicio) {
+        if (servicio.getCategoriaElectrodomestico() == null) return;
+        String tipoEquipo = orden.getClienteElectrodomestico() != null
+                ? orden.getClienteElectrodomestico().getElectrodomesticoTipo()
+                : null;
+        if (tipoEquipo == null || !servicio.getCategoriaElectrodomestico().getNombre()
+                .trim().equalsIgnoreCase(tipoEquipo.trim())) {
+            throw new IllegalArgumentException("El servicio '" + servicio.getNombre()
+                    + "' no corresponde al tipo de electrodoméstico seleccionado.");
+        }
     }
 
     private OrdenDeServicioDetalleDto convertirDetalleADto(OrdenDeServicioDetalle detalle) {

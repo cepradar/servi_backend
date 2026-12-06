@@ -32,6 +32,10 @@ public class Sede {
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Ciudad ciudadObj;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "envase_facturacion_id")
+    private EnvaseFacturacion envaseFacturacion;
+
     /**
      * Consecutivo de ventas propio de esta sede.
      * Inicia en 1. Se incrementa atómicamente (con lock pesimista) al crear una venta.
@@ -90,6 +94,9 @@ public class Sede {
 
     public Ciudad getCiudadObj() { return ciudadObj; }
     public void setCiudadObj(Ciudad ciudadObj) { this.ciudadObj = ciudadObj; }
+
+    public EnvaseFacturacion getEnvaseFacturacion() { return envaseFacturacion; }
+    public void setEnvaseFacturacion(EnvaseFacturacion envaseFacturacion) { this.envaseFacturacion = envaseFacturacion; }
 
     public String getTelefono() { return telefono; }
     public void setTelefono(String telefono) { this.telefono = telefono; }

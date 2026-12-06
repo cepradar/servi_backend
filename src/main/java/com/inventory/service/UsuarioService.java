@@ -65,6 +65,20 @@ public class UsuarioService implements UserDetailsService {
     private DocumentoTipoRepository documentoTipoRepository;
 
     public User registerUser(UpdatePswUserDto actualizarUsuariosDto) {
+        if (actualizarUsuariosDto == null || actualizarUsuariosDto.getUsername() == null
+                || actualizarUsuariosDto.getUsername().isBlank()) {
+            throw new IllegalArgumentException("El nombre de usuario es obligatorio");
+        }
+        if (userRepository.existsById(actualizarUsuariosDto.getUsername())) {
+            throw new IllegalStateException("El usuario ya existe");
+        }
+        if (actualizarUsuariosDto.getRole() == null || actualizarUsuariosDto.getRole().getName() == null) {
+            throw new IllegalArgumentException("El rol especificado es obligatorio");
+        }
+        if (!isValidPassword(actualizarUsuariosDto.getNewPassword())) {
+            throw new IllegalArgumentException("La contraseña debe tener al menos 8 caracteres");
+        }
+
         // Verificamos si el rol existe por nombre (usando el DTO para obtener el nombre)
         Rol role = roleRepository.findByName(actualizarUsuariosDto.getRole().getName());
         if (role == null) {
@@ -147,8 +161,10 @@ public class UsuarioService implements UserDetailsService {
         }
 
         User user = userOptional.get();
-        if (currentPassword != null && !currentPassword.isBlank()
-                && !passwordEncoder.matches(currentPassword, user.getPassword())) {
+        if (currentPassword == null || currentPassword.isBlank()) {
+            throw new IllegalArgumentException("La contraseña actual es obligatoria");
+        }
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new IllegalArgumentException("La contraseña actual no es correcta");
         }
         if (!isValidPassword(newPassword)) {
@@ -324,6 +340,7 @@ public class UsuarioService implements UserDetailsService {
         newUser.setPassword(passwordEncoder.encode(password));
         newUser.setFirstName(firstName);
         newUser.setLastName(lastName);
+        newUser.setCedula(nit);
         newUser.setTelefono(telefono);
         newUser.setRole(clientRole);
         userRepository.save(newUser);

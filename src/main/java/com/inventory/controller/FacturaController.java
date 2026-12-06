@@ -10,12 +10,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @RestController
-@PreAuthorize("isAuthenticated()")
+@PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
 @RequestMapping("/api/facturas")
 public class FacturaController {
 
+    private static final Logger log = LoggerFactory.getLogger(FacturaController.class);
     private final DocumentoGeneradorService documentoGeneradorService;
     private final VentasService ventasService;
 
@@ -31,13 +34,14 @@ public class FacturaController {
      * El PDF se genera en memoria y no se almacena en disco.
      */
     @GetMapping("/pdf/{ventaId}")
-    public ResponseEntity<byte[]> generarFactura(@PathVariable String ventaId, Authentication auth) {
+    @PreAuthorize("hasAuthority('sales.invoice.pdf') and hasAnyRole('ADMIN', 'TECNICO')")
+    public ResponseEntity<?> generarFactura(@PathVariable String ventaId, Authentication auth) {
         try {
             boolean isTecnico = auth.getAuthorities().stream()
                     .anyMatch(a -> a.getAuthority().equals("ROLE_TECNICO"));
             if (isTecnico) {
                 VentaDto venta = ventasService.obtenerVentaPorId(ventaId);
-                if (!venta.getUsuarioUsername().equals(auth.getName())) {
+                if (!auth.getName().equals(venta.getUsuarioUsername())) {
                     return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
                 }
             }
@@ -48,7 +52,13 @@ public class FacturaController {
             headers.setContentDispositionFormData("attachment", "factura-" + ventaId + ".pdf");
             headers.setContentLength(pdf.length);
             return new ResponseEntity<>(pdf, headers, HttpStatus.OK);
+        } catch (com.inventory.service.FacturacionDeshabilitadaException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(java.util.Map.of("message", e.getMessage()));
+        } catch (IllegalStateException e) {
+            log.warn("No se pudo generar el documento de venta {}: {}", ventaId, e.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(java.util.Map.of("message", e.getMessage()));
         } catch (Exception e) {
+            log.error("Error al generar documento de venta {}: {}", ventaId, e.getClass().getSimpleName());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }

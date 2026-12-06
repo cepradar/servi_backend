@@ -36,6 +36,7 @@ public class SedeRegistroDto {
     private String prefijoVentas;
     /** Prefijo configurable para IDs de órdenes. Ej: "O" */
     private String prefijoOrdenes;
+    private Long envaseFacturacionId;
 
     // ── Getters / Setters ───────────────────────────────────────────────────
 
@@ -68,4 +69,7 @@ public class SedeRegistroDto {
 
     public String getPrefijoOrdenes() { return prefijoOrdenes; }
     public void setPrefijoOrdenes(String prefijoOrdenes) { this.prefijoOrdenes = prefijoOrdenes; }
+
+    public Long getEnvaseFacturacionId() { return envaseFacturacionId; }
+    public void setEnvaseFacturacionId(Long envaseFacturacionId) { this.envaseFacturacionId = envaseFacturacionId; }
 }

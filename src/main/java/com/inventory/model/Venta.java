@@ -50,6 +50,9 @@ public class Venta {
     @Column(length = 20, nullable = false)
     private String estado = "PAGADA";
 
+    @Column(name = "checkout_key", length = 36, unique = true)
+    private String checkoutKey;
+
     /**
      * Forma de pago: EFECTIVO, TARJETA, TRANSFERENCIA, CREDITO, MIXTO, OTRO.
      */
@@ -62,8 +65,19 @@ public class Venta {
     @Column(name = "descuento", precision = 10, scale = 2, nullable = false)
     private BigDecimal descuento = BigDecimal.ZERO;
 
+    /** false = venta anulada. */
+    @Column(name = "activo", nullable = false, columnDefinition = "boolean default true")
+    private boolean activo = true;
+
     @Column(name = "orden_de_servicio_id", nullable = true)
     private String ordenDeServicioId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "estado_facturacion", length = 20, nullable = false)
+    private EstadoFacturacion estadoFacturacion = EstadoFacturacion.PENDIENTE_FE;
+
+    @Column(name = "motivo_error_dian", columnDefinition = "TEXT")
+    private String motivoErrorDian;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(
@@ -114,6 +128,12 @@ public class Venta {
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
 
+    public String getCheckoutKey() { return checkoutKey; }
+    public void setCheckoutKey(String checkoutKey) { this.checkoutKey = checkoutKey; }
+
+    public boolean isActivo() { return activo; }
+    public void setActivo(boolean activo) { this.activo = activo; }
+
     public String getFormaPago() { return formaPago; }
     public void setFormaPago(String formaPago) { this.formaPago = formaPago; }
 
@@ -122,6 +142,11 @@ public class Venta {
 
     public String getOrdenDeServicioId() { return ordenDeServicioId; }
     public void setOrdenDeServicioId(String ordenDeServicioId) { this.ordenDeServicioId = ordenDeServicioId; }
+
+    public EstadoFacturacion getEstadoFacturacion() { return estadoFacturacion; }
+    public void setEstadoFacturacion(EstadoFacturacion estadoFacturacion) { this.estadoFacturacion = estadoFacturacion; }
+    public String getMotivoErrorDian() { return motivoErrorDian; }
+    public void setMotivoErrorDian(String motivoErrorDian) { this.motivoErrorDian = motivoErrorDian; }
 
     public OrdenDeServicio getOrdenDeServicio() { return ordenDeServicio; }
     public void setOrdenDeServicio(OrdenDeServicio ordenDeServicio) { this.ordenDeServicio = ordenDeServicio; }

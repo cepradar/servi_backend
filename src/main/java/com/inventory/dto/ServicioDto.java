@@ -15,6 +15,8 @@ public class ServicioDto {
     private BigDecimal precioBase;
     private Integer duracionEstimadaMinutos;
     private Integer garantiaDias;
+    private BigDecimal impuesto;
+    private Long categoriaServicioId;
     private String categoriaServicio;
     private Long categoriaElectrodomesticoId;
     private String categoriaElectrodomesticoNombre;
@@ -32,6 +34,8 @@ public class ServicioDto {
             @JsonProperty("precioBase")                   BigDecimal precioBase,
             @JsonProperty("duracionEstimadaMinutos")      Integer duracionEstimadaMinutos,
             @JsonProperty("garantiaDias")                 Integer garantiaDias,
+            @JsonProperty("impuesto")                     BigDecimal impuesto,
+            @JsonProperty("categoriaServicioId")          Long categoriaServicioId,
             @JsonProperty("categoriaServicio")            String categoriaServicio,
             @JsonProperty("categoriaElectrodomesticoId")  Long categoriaElectrodomesticoId,
             @JsonProperty("categoriaElectrodomesticoNombre") String categoriaElectrodomesticoNombre,
@@ -43,6 +47,8 @@ public class ServicioDto {
         this.precioBase = precioBase;
         this.duracionEstimadaMinutos = duracionEstimadaMinutos;
         this.garantiaDias = garantiaDias;
+        this.impuesto = impuesto;
+        this.categoriaServicioId = categoriaServicioId;
         this.categoriaServicio = categoriaServicio;
         this.categoriaElectrodomesticoId = categoriaElectrodomesticoId;
         this.categoriaElectrodomesticoNombre = categoriaElectrodomesticoNombre;
@@ -58,7 +64,11 @@ public class ServicioDto {
         this.precioBase = s.getPrecioBase();
         this.duracionEstimadaMinutos = s.getDuracionEstimadaMinutos();
         this.garantiaDias = s.getGarantiaDias();
-        this.categoriaServicio = s.getCategoriaServicio();
+        this.impuesto = s.getImpuesto();
+        if (s.getCategoria() != null) {
+            this.categoriaServicioId = s.getCategoria().getId();
+            this.categoriaServicio = s.getCategoria().getNombre();
+        }
         if (s.getCategoriaElectrodomestico() != null) {
             this.categoriaElectrodomesticoId = s.getCategoriaElectrodomestico().getId();
             this.categoriaElectrodomesticoNombre = s.getCategoriaElectrodomestico().getNombre();
@@ -76,7 +86,7 @@ public class ServicioDto {
         s.setPrecioBase(dto.getPrecioBase() != null ? dto.getPrecioBase() : BigDecimal.ZERO);
         s.setDuracionEstimadaMinutos(dto.getDuracionEstimadaMinutos());
         s.setGarantiaDias(dto.getGarantiaDias() != null ? dto.getGarantiaDias() : 30);
-        s.setCategoriaServicio(dto.getCategoriaServicio());
+        s.setImpuesto(dto.getImpuesto() != null ? dto.getImpuesto() : BigDecimal.ZERO);
         s.setActivo(dto.isActivo());
         return s;
     }
@@ -103,6 +113,12 @@ public class ServicioDto {
 
     public Integer getGarantiaDias() { return garantiaDias; }
     public void setGarantiaDias(Integer garantiaDias) { this.garantiaDias = garantiaDias; }
+
+    public BigDecimal getImpuesto() { return impuesto; }
+    public void setImpuesto(BigDecimal impuesto) { this.impuesto = impuesto; }
+
+    public Long getCategoriaServicioId() { return categoriaServicioId; }
+    public void setCategoriaServicioId(Long categoriaServicioId) { this.categoriaServicioId = categoriaServicioId; }
 
     public String getCategoriaServicio() { return categoriaServicio; }
     public void setCategoriaServicio(String categoriaServicio) { this.categoriaServicio = categoriaServicio; }

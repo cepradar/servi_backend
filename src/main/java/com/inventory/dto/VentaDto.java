@@ -30,10 +30,14 @@ public class VentaDto {
     /** Estado de la venta: PAGADA, PENDIENTE, ANULADA */
     private String estado;
     private Boolean ventaCreada;
+    /** false = venta anulada */
+    private boolean activo = true;
     /** Forma de pago: EFECTIVO, TARJETA, TRANSFERENCIA, CREDITO, MIXTO, OTRO */
     private String formaPago;
     /** Descuento global aplicado (en moneda) */
     private java.math.BigDecimal descuento;
+    private String estadoFacturacion;
+    private String motivoErrorDian;
     private List<VentaDetalleDto> detalles;
 
     public VentaDto() {}
@@ -91,6 +95,9 @@ public class VentaDto {
     public String getOrdenDeServicioId() { return ordenDeServicioId; }
     public void setOrdenDeServicioId(String ordenDeServicioId) { this.ordenDeServicioId = ordenDeServicioId; }
 
+    public boolean isActivo() { return activo; }
+    public void setActivo(boolean activo) { this.activo = activo; }
+
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
 
@@ -102,6 +109,11 @@ public class VentaDto {
 
     public java.math.BigDecimal getDescuento() { return descuento; }
     public void setDescuento(java.math.BigDecimal descuento) { this.descuento = descuento; }
+
+    public String getEstadoFacturacion() { return estadoFacturacion; }
+    public void setEstadoFacturacion(String estadoFacturacion) { this.estadoFacturacion = estadoFacturacion; }
+    public String getMotivoErrorDian() { return motivoErrorDian; }
+    public void setMotivoErrorDian(String motivoErrorDian) { this.motivoErrorDian = motivoErrorDian; }
 
     public String getClienteId() { return clienteId; }
     public void setClienteId(String clienteId) { this.clienteId = clienteId; }

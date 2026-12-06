@@ -2,12 +2,18 @@ package com.inventory.controller;
 
 import com.inventory.dto.VentaDto;
 import com.inventory.dto.VentaRegistroDto;
+import com.inventory.dto.CheckoutRequest;
+import com.inventory.dto.CheckoutResponseDto;
+import com.inventory.dto.ConfirmarPagoVentaRequest;
+import com.inventory.exception.CheckoutPriceChangedException;
+import com.inventory.service.CierreFacturacionService;
 import com.inventory.service.VentasService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -22,6 +28,37 @@ public class VentasController {
 
     @Autowired
     private VentasService ventasService;
+
+    @Autowired
+    private CierreFacturacionService cierreFacturacionService;
+
+    @PostMapping("/checkout")
+    @PreAuthorize("hasAuthority('ecommerce.read')")
+    public ResponseEntity<?> checkout(@Valid @RequestBody CheckoutRequest request, Authentication auth) {
+        try {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED)
+                    .body(ventasService.registrarCheckout(request, auth.getName()));
+        } catch (CheckoutPriceChangedException e) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT)
+                    .body(Map.of("code", "PRICE_CHANGED", "message", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT)
+                    .body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/mis-compras")
+    @PreAuthorize("hasAuthority('ecommerce.read')")
+    public ResponseEntity<?> obtenerComprasPropias(Authentication auth) {
+        try {
+            return ResponseEntity.ok(ventasService.obtenerComprasCliente(auth.getName()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT)
+                    .body(Map.of("message", e.getMessage()));
+        }
+    }
 
     /**
      * Registra una nueva venta. ADMIN puede registrar cualquier venta;
@@ -38,6 +75,10 @@ public class VentasController {
             ventasService.validarAccesoOrdenParaVenta(registroDto.getOrdenDeServicioId(), auth.getName());
         }
         VentaDto venta = ventasService.registrarVenta(registroDto);
+        if (venta.getOrdenDeServicioId() == null && "PAGADA".equals(venta.getEstado())) {
+            cierreFacturacionService.cerrarVenta(venta.getId(), registroDto.isEmitirFacturaElectronica());
+            venta = ventasService.obtenerVentaPorId(venta.getId());
+        }
         return ResponseEntity.ok(venta);
     }
 
@@ -54,10 +95,30 @@ public class VentasController {
         return ResponseEntity.ok(ventasService.registrarVenta(registroDto));
     }
 
+    @PostMapping("/{ventaId}/anular")
+    @PreAuthorize("hasAuthority('sales.delete')")
+    public ResponseEntity<?> anularVenta(@PathVariable String ventaId, Authentication auth) {
+        try {
+            return ResponseEntity.ok(ventasService.anularVenta(ventaId, auth.getName()));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
     @PostMapping("/{ventaId}/pagar")
     @PreAuthorize("hasAuthority('sales.create')")
-    public ResponseEntity<VentaDto> pagarVenta(@PathVariable String ventaId) {
-        return ResponseEntity.ok(ventasService.pagarVenta(ventaId));
+    public ResponseEntity<?> pagarVenta(@PathVariable String ventaId,
+                                        @Valid @RequestBody ConfirmarPagoVentaRequest request) {
+        try {
+            VentaDto venta = ventasService.pagarVenta(ventaId, request.getFormaPago());
+            if (venta.getOrdenDeServicioId() == null) {
+                cierreFacturacionService.cerrarVenta(ventaId, request.isEmitirFacturaElectronica());
+                venta = ventasService.obtenerVentaPorId(ventaId);
+            }
+            return ResponseEntity.ok(venta);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.status(409).body(Map.of("message", e.getMessage()));
+        }
     }
 
     /**
@@ -85,8 +146,10 @@ public class VentasController {
      */
     @GetMapping("/producto/{productId}")
     @PreAuthorize("hasAuthority('sales.read')")
-    public ResponseEntity<List<VentaDto>> obtenerVentasProducto(@PathVariable String productId) {
-        List<VentaDto> ventas = ventasService.obtenerVentasProducto(productId);
+    public ResponseEntity<List<VentaDto>> obtenerVentasProducto(@PathVariable String productId, Authentication auth) {
+        List<VentaDto> ventas = esTecnico(auth)
+                ? ventasService.obtenerVentasProductoUsuario(productId, auth.getName())
+                : ventasService.obtenerVentasProducto(productId);
         return ResponseEntity.ok(ventas);
     }
 
@@ -112,8 +175,11 @@ public class VentasController {
     @PreAuthorize("hasAuthority('sales.read')")
     public ResponseEntity<List<VentaDto>> obtenerVentasEnRango(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaInicio,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaFin) {
-        List<VentaDto> ventas = ventasService.obtenerVentasEnRango(fechaInicio, fechaFin);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaFin,
+            Authentication auth) {
+        List<VentaDto> ventas = esTecnico(auth)
+                ? ventasService.obtenerVentasEnRangoUsuario(fechaInicio, fechaFin, auth.getName())
+                : ventasService.obtenerVentasEnRango(fechaInicio, fechaFin);
         return ResponseEntity.ok(ventas);
     }
 
@@ -122,8 +188,10 @@ public class VentasController {
      */
     @GetMapping("/comprador/{nombreComprador}")
     @PreAuthorize("hasAuthority('sales.read')")
-    public ResponseEntity<List<VentaDto>> obtenerVentasPorComprador(@PathVariable String nombreComprador) {
-        List<VentaDto> ventas = ventasService.obtenerVentasPorComprador(nombreComprador);
+    public ResponseEntity<List<VentaDto>> obtenerVentasPorComprador(@PathVariable String nombreComprador, Authentication auth) {
+        List<VentaDto> ventas = esTecnico(auth)
+                ? ventasService.obtenerVentasPorCompradorUsuario(nombreComprador, auth.getName())
+                : ventasService.obtenerVentasPorComprador(nombreComprador);
         return ResponseEntity.ok(ventas);
     }
 
@@ -150,11 +218,18 @@ public class VentasController {
     @PreAuthorize("hasAuthority('sales.read')")
     public ResponseEntity<Map<String, BigDecimal>> obtenerTotalVentasEnRango(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaInicio,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaFin) {
-        BigDecimal total = ventasService.obtenerTotalVentasEnRango(fechaInicio, fechaFin);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaFin,
+            Authentication auth) {
+        BigDecimal total = esTecnico(auth)
+                ? ventasService.obtenerTotalVentasEnRangoUsuario(fechaInicio, fechaFin, auth.getName())
+                : ventasService.obtenerTotalVentasEnRango(fechaInicio, fechaFin);
         Map<String, BigDecimal> response = new HashMap<>();
         response.put("total", total);
         return ResponseEntity.ok(response);
+    }
+
+    private boolean esTecnico(Authentication auth) {
+        return auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_TECNICO"));
     }
 
     /**

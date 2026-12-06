@@ -22,5 +22,10 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
     @Query("SELECT c FROM Cliente c WHERE c.nit = ?1")
     List<Cliente> findByNit(@NonNull String nit);
 
+    @Query("SELECT c FROM Cliente c WHERE UPPER(c.tipoDocumento.id) = 'NIT'")
+    List<Cliente> findAllNitClients();
+
+    List<Cliente> findAllByEmailIgnoreCase(String email);
+
     List<Cliente> findByActivoTrue();
 }

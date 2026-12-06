@@ -19,6 +19,7 @@ public class VentaRegistroDto {
     private String formaPago;
     /** Descuento global aplicado a la venta (en moneda). Default 0. */
     private java.math.BigDecimal descuento;
+    private boolean emitirFacturaElectronica;
     private List<VentaDetalleRegistroDto> detalles;
 
     public VentaRegistroDto() {}
@@ -46,6 +47,9 @@ public class VentaRegistroDto {
 
     public java.math.BigDecimal getDescuento() { return descuento; }
     public void setDescuento(java.math.BigDecimal descuento) { this.descuento = descuento; }
+
+    public boolean isEmitirFacturaElectronica() { return emitirFacturaElectronica; }
+    public void setEmitirFacturaElectronica(boolean emitirFacturaElectronica) { this.emitirFacturaElectronica = emitirFacturaElectronica; }
 
     public List<VentaDetalleRegistroDto> getDetalles() { return detalles; }
     public void setDetalles(List<VentaDetalleRegistroDto> detalles) { this.detalles = detalles; }

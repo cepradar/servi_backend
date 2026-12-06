@@ -1,9 +1,11 @@
 package com.inventory.service;
 
+import com.inventory.config.DianProperties;
+import com.inventory.dto.CompanyDto;
 import com.inventory.dto.OrdenDeServicioDto;
 import com.inventory.dto.VentaDetalleDto;
 import com.inventory.dto.VentaDto;
-import com.inventory.model.ReportTemplate;
+import com.inventory.model.*;
 import com.inventory.repository.ReportTemplateRepository;
 import net.sf.jasperreports.engine.JREmptyDataSource;
 import net.sf.jasperreports.engine.JasperReport;
@@ -11,12 +13,16 @@ import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Servicio facade para generación de documentos (PDF) del sistema.
@@ -31,6 +37,7 @@ import java.util.Optional;
  * Ningún módulo necesita conocer JasperReports directamente.
  */
 @Service
+@Transactional
 public class DocumentoGeneradorService {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentoGeneradorService.class);
@@ -41,19 +48,25 @@ public class DocumentoGeneradorService {
     private final VentasService ventasService;
     private final OrdenDeServicioService ordenService;
     private final CompanyService companyService;
+    private final FacturacionElectronicaService facturacionService;
+    private final DianProperties dian;
 
     public DocumentoGeneradorService(JasperReportService jasperService,
                                      ReportTemplateRepository templateRepository,
                                      ReportStorageService storageService,
                                      VentasService ventasService,
                                      OrdenDeServicioService ordenService,
-                                     CompanyService companyService) {
+                                     CompanyService companyService,
+                                     FacturacionElectronicaService facturacionService,
+                                     DianProperties dian) {
         this.jasperService = jasperService;
         this.templateRepository = templateRepository;
         this.storageService = storageService;
         this.ventasService = ventasService;
         this.ordenService = ordenService;
         this.companyService = companyService;
+        this.facturacionService = facturacionService;
+        this.dian = dian;
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -67,6 +80,10 @@ public class DocumentoGeneradorService {
      * @return bytes del PDF
      */
     public byte[] generarFactura(String ventaId) throws Exception {
+        // Consultar una FE existente nunca debe consumir numeración DIAN.
+        Optional<Factura> fe = facturacionService.buscarPorVenta(ventaId);
+        if (fe.isPresent()) return generarFacturaElectronica(fe.get());
+
         VentaDto venta = ventasService.obtenerVentaPorId(ventaId);
         Map<String, String> empresa = buildEmpresaMap();
 
@@ -97,38 +114,154 @@ public class DocumentoGeneradorService {
                 ReportTemplate.TipoDocumento.ORDEN_SERVICIO);
 
         Map<String, Object> params = buildOrdenParams(orden, empresa);
-        log.debug("Parámetros para orden {}: DIAGNOSTICO='{}', SOLUCION='{}'",
-            ordenId, orden.getDiagnostico(), orden.getSolucion());
+        log.debug("Generando PDF de orden {}", ordenId);
         return jasperService.exportToPdf(report, params, new JREmptyDataSource(1));
     }
 
     /**
-     * Genera un único PDF con las facturas de las ventas facturadas de la orden
-     * (si existen) seguidas del PDF de la orden de servicio.
+     * PDF de entrega: UNA sola Factura Electrónica de Venta con la mano de obra de la orden
+     * y los repuestos de sus ventas asociadas. La emite si aún no existe.
      */
     public byte[] generarPdfEntrega(String ordenId) throws Exception {
-        List<byte[]> documentos = new java.util.ArrayList<>();
-        for (VentaDto venta : ventasService.obtenerVentasPorOrden(ordenId)) {
-            if ("FACTURADA".equals(venta.getEstado())) {
-                documentos.add(generarFactura(venta.getId()));
-            }
-        }
-        documentos.add(generarOrdenServicio(ordenId));
+        Optional<Factura> factura = facturacionService.buscarPorOrden(ordenId);
+        if (factura.isPresent()) return generarFacturaElectronica(factura.get());
+        return generarOrdenServicio(ordenId);
+    }
 
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        com.lowagie.text.Document document = new com.lowagie.text.Document();
-        com.lowagie.text.pdf.PdfCopy copy = new com.lowagie.text.pdf.PdfCopy(document, out);
-        document.open();
-        for (byte[] bytes : documentos) {
-            com.lowagie.text.pdf.PdfReader reader = new com.lowagie.text.pdf.PdfReader(bytes);
-            for (int i = 1; i <= reader.getNumberOfPages(); i++) {
-                copy.addPage(copy.getImportedPage(reader, i));
-            }
-            copy.freeReader(reader);
-            reader.close();
+    /** Renderiza la plantilla factura_electronica.jrxml a partir de la factura persistida y sus orígenes. */
+    public byte[] generarFacturaElectronica(Factura factura) throws Exception {
+        FacturacionElectronicaService.FacturaContexto ctx = facturacionService.cargarContexto(factura);
+        JasperReport report = jasperService.getSystemTemplate("factura_electronica");
+        Map<String, Object> params = buildFacturaElectronicaParams(ctx);
+        return jasperService.exportToPdf(report, params, new JRBeanCollectionDataSource(ctx.getItems()));
+    }
+
+    private Map<String, Object> buildFacturaElectronicaParams(FacturacionElectronicaService.FacturaContexto ctx) {
+        Factura f = ctx.getFactura();
+        OrdenDeServicio orden = ctx.getOrden();
+        Cliente cliente = ctx.getCliente();
+        Map<String, Object> p = new HashMap<>();
+
+        // Emisor: usar instantánea del envase; fallback solo para documentos históricos previos a V16.
+        Optional<CompanyDto> company = companyService.getCompanyInfo();
+        p.put("EMPRESA_NOMBRE", nvl(f.getEmisorRazonSocial(), company.map(c -> nvl(c.getRazonSocial())).orElse("Mi Empresa")));
+        p.put("EMPRESA_NIT", nvl(f.getEmisorNit(), company.map(c -> nvl(c.getNit())).orElse("")));
+        p.put("EMPRESA_RESPONSABILIDAD", nvl(f.getEmisorResponsabilidadFiscal(), company.map(c -> c.getNumeroRegimen())
+                .filter(s -> s != null && !s.isBlank()).orElse(dian.getResponsabilidad())));
+        p.put("EMPRESA_DIRECCION", nvl(f.getEmisorDireccion(), company.map(c -> nvl(c.getDireccion())).orElse("")));
+        p.put("EMPRESA_CIUDAD", nvl(f.getEmisorCiudad(), company.map(c -> nvl(c.getCiudad())).orElse("")));
+        p.put("EMPRESA_TELEFONO", nvl(f.getEmisorTelefono(), company.map(c -> nvl(c.getTelefono())).orElse("")));
+        p.put("EMPRESA_EMAIL", nvl(f.getEmisorCorreo(), company.map(c -> nvl(c.getCorreo())).orElse("")));
+        company.flatMap(c -> c.getId() != null ? companyService.getCompanyLogo(c.getId()) : Optional.<byte[]>empty())
+                .filter(b -> b.length > 0)
+                .ifPresent(b -> p.put("LOGO", new java.io.ByteArrayInputStream(b)));
+
+        // Factura, resolución, CUFE y QR
+        java.time.format.DateTimeFormatter fechaHora = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+        p.put("FE_CONSECUTIVO", f.getConsecutivoDian());
+        p.put("RES_NUMERO", f.getResolucionNumero());
+        p.put("RES_FECHA", f.getResolucionFecha() != null ? f.getResolucionFecha().toString() : dian.getResolucionFecha());
+        p.put("RES_RANGO_DESDE", f.getPrefijo() + "-" + (f.getRangoDesde() != null ? f.getRangoDesde() : dian.getRangoDesde()));
+        p.put("RES_RANGO_HASTA", f.getPrefijo() + "-" + (f.getRangoHasta() != null ? f.getRangoHasta() : dian.getRangoHasta()));
+        p.put("RES_VIGENCIA_MESES", String.valueOf(f.getVigenciaMeses() != null ? f.getVigenciaMeses() : dian.getVigenciaMeses()));
+        p.put("CUFE", nvl(f.getCufe()));
+        p.put("QR_IMAGE", generarQr(nvl(f.getQrCode())));
+
+        // Origen
+        p.put("TIPO_ORIGEN", f.getTipoOrigen());
+        p.put("ORIGEN_ID", f.getOrigenId());
+        p.put("VENTAS_ASOCIADAS", ctx.getVentas().stream().map(Venta::getId)
+                .filter(id -> !id.equals(f.getOrigenId())).collect(Collectors.joining(", ")));
+
+        // Adquirente
+        if (cliente != null) {
+            p.put("CLIENTE_NOMBRE", (nvl(cliente.getNombre()) + " " + nvl(cliente.getApellido())).trim());
+            p.put("CLIENTE_TIPO_DOC", cliente.getTipoDocumento() != null ? nvl(cliente.getTipoDocumento().getName()) : "Doc.");
+            p.put("CLIENTE_DOCUMENTO", nvl(cliente.getNit()));
+            p.put("CLIENTE_TELEFONO", nvl(cliente.getTelefono()));
+            p.put("CLIENTE_EMAIL", nvl(cliente.getEmail()));
+            p.put("CLIENTE_DIRECCION", nvl(cliente.getDireccion()));
         }
-        document.close();
-        return out.toByteArray();
+
+        // Fechas y pago
+        p.put("FECHA_EXPEDICION", f.getFechaExpedicion().format(fechaHora));
+        p.put("FECHA_VENCIMIENTO", f.getFechaVencimiento() != null
+                ? f.getFechaVencimiento().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) : "");
+        p.put("FORMA_PAGO", capitalizar(f.getFormaPago()));
+        p.put("MEDIO_PAGO", capitalizar(f.getMedioPago()));
+
+        // Taller (solo si hay orden)
+        if (orden != null) {
+            ClienteElectrodomestico eq = orden.getClienteElectrodomestico();
+            if (eq != null) {
+                p.put("EQUIPO_MARCA", eq.getMarcaElectrodomestico() != null ? nvl(eq.getMarcaElectrodomestico().getNombre()) : "");
+                p.put("EQUIPO_MODELO", nvl(eq.getElectrodomesticoModelo()));
+                p.put("EQUIPO_SERIE", nvl(eq.getNumeroSerie()));
+            }
+            p.put("DIAGNOSTICO", unir(orden.getDetalle(), true, orden.getDiagnostico()));
+            p.put("SOLUCION", unir(orden.getDetalle(), false, orden.getSolucion()));
+            p.put("OBSERVACIONES", nvl(orden.getObservaciones()));
+            p.put("GARANTIA", orden.getGarantiaServicio() != null
+                    ? "Garantía de " + orden.getGarantiaServicio() + " días sobre la mano de obra y repuestos instalados. "
+                      + "No cubre daños por mal uso, humedad, golpes o manipulación por terceros."
+                    : "");
+        } else {
+            p.put("OBSERVACIONES", ctx.getVentas().stream().map(Venta::getObservaciones)
+                    .filter(o -> o != null && !o.isBlank()).collect(Collectors.joining(" ")));
+            p.put("GARANTIA", "Garantía legal de los productos según la Ley 1480 de 2011 (Estatuto del Consumidor).");
+        }
+
+        // Totales (BigDecimal: el reporte los formatea como $ 25.000,00)
+        BigDecimal base0 = BigDecimal.ZERO;
+        BigDecimal baseGravada = BigDecimal.ZERO;
+        for (FacturacionElectronicaService.FacturaItem it : ctx.getItems()) {
+            BigDecimal ivaLinea = FacturacionElectronicaService.ivaIncluido(it);
+            if (ivaLinea.signum() == 0) {
+                base0 = base0.add(it.getTotal());
+            } else {
+                baseGravada = baseGravada.add(it.getTotal().subtract(ivaLinea));
+            }
+        }
+        p.put("SUBTOTAL", f.getSubtotal());
+        p.put("DESCUENTOS", f.getDescuentos());
+        p.put("BASE_IVA_0", base0.setScale(2, RoundingMode.HALF_UP));
+        p.put("BASE_IVA_19", baseGravada.setScale(2, RoundingMode.HALF_UP));
+        p.put("IVA_19", f.getIva());
+        p.put("IMPOCONSUMO", BigDecimal.ZERO);
+        p.put("TOTAL_PAGAR", f.getTotal());
+        p.put("TOTAL_LETRAS", NumeroALetras.pesos(f.getTotal()));
+        return p;
+    }
+
+    private java.awt.Image generarQr(String contenido) {
+        if (contenido.isBlank()) return null;
+        try {
+            com.google.zxing.common.BitMatrix m = new com.google.zxing.qrcode.QRCodeWriter()
+                    .encode(contenido, com.google.zxing.BarcodeFormat.QR_CODE, 220, 220);
+            int n = m.getWidth();
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(n, n, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            for (int x = 0; x < n; x++)
+                for (int y = 0; y < n; y++)
+                    img.setRGB(x, y, m.get(x, y) ? 0x000000 : 0xFFFFFF);
+            return img;
+        } catch (Exception | LinkageError e) {
+            log.warn("No se pudo generar el QR: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private String unir(List<OrdenDeServicioDetalle> detalles, boolean diagnostico, String respaldo) {
+        String texto = detalles == null ? "" : detalles.stream()
+                .map(d -> diagnostico ? d.getObservaciones() : d.getCierreTecnico())
+                .filter(s -> s != null && !s.isBlank()).map(String::trim)
+                .collect(Collectors.joining("; "));
+        return !texto.isEmpty() ? texto : nvl(trim(respaldo));
+    }
+
+    private String capitalizar(String s) {
+        if (s == null || s.isBlank()) return "";
+        String l = s.toLowerCase(java.util.Locale.ROOT);
+        return Character.toUpperCase(l.charAt(0)) + l.substring(1);
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -327,6 +460,10 @@ public class DocumentoGeneradorService {
         return s != null ? s : "";
     }
 
+    private String nvl(String preferred, String fallback) {
+        return preferred != null && !preferred.isBlank() ? preferred : fallback;
+    }
+
     private String safeGet(Map<String, String> map, String key, String def) {
         if (map == null) return def;
         String v = map.get(key);
@@ -334,7 +471,8 @@ public class DocumentoGeneradorService {
     }
 
     private String formatMonto(java.math.BigDecimal monto) {
-        if (monto == null) return "$ 0.00";
-        return "$ " + monto.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
+        java.text.DecimalFormat fmt = new java.text.DecimalFormat("$ #,##0.00",
+                new java.text.DecimalFormatSymbols(new java.util.Locale("es", "CO")));
+        return fmt.format(monto != null ? monto : java.math.BigDecimal.ZERO);
     }
 }

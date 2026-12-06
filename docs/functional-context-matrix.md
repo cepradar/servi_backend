@@ -75,6 +75,8 @@ Formato por entrada:
 - Permisos existentes: `sales.*`
 - Datos auxiliares necesarios: `Clientes`, `Productos`, `Impuestos`, `Formas de pago`
 - Endpoint contextual propuesto: `/api/ventas/form-data` → { clientes:[], productos:[], impuestos:[], formasPago:[] } protegido con `sales.read`
+- Las consultas de ventas por producto, fecha y comprador y el total por fecha limitan al técnico a sus propias ventas. ADMIN conserva la consulta global.
+- El pago manual requiere `sales.create`: ADMIN puede pagar ventas normales; TECNICO solo ventas de órdenes asignadas o ventas propias sin orden. Las compras online requieren confirmación del proveedor y no se pueden pagar mediante el endpoint manual.
 
 ## FacturaController
 - Controller: src/main/java/com/inventory/controller/FacturaController.java

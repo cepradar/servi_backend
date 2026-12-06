@@ -1,6 +1,8 @@
 package com.inventory.controller;
 
 import com.inventory.dto.LoginRequest;
+import com.inventory.dto.RegisterRequest;
+import com.inventory.dto.UpdatePswUserDto;
 import com.inventory.dto.UserDto;
 import com.inventory.model.Rol;
 import com.inventory.model.User;
@@ -19,6 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -26,6 +29,30 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class UserControllerTest {
+
+    @Test
+    void registerUserDevuelveUnDtoSinContrasena() throws Exception {
+        UserController controller = new UserController();
+        UsuarioService usuarioService = mock(UsuarioService.class);
+        ReflectionTestUtils.setField(controller, "userService", usuarioService);
+
+        Rol role = new Rol("TECNICO");
+        User createdUser = new User("tecnico-nuevo", "bcrypt-hash", role);
+        when(usuarioService.registerUser(any(UpdatePswUserDto.class))).thenReturn(createdUser);
+
+        RegisterRequest request = new RegisterRequest();
+        request.setUsername("tecnico-nuevo");
+        request.setPassword("plain-password");
+        request.setRole(role);
+
+        ResponseEntity<?> response = controller.registerUser(request);
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertInstanceOf(UserDto.class, response.getBody());
+        String json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(response.getBody());
+        assertFalse(json.contains("password"));
+        assertFalse(json.contains("bcrypt-hash"));
+    }
 
     @Test
     void loginIncluyeDatosDePerfilEnLaRespuesta() throws Exception {

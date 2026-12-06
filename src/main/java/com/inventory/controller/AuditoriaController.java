@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -105,7 +106,7 @@ public class AuditoriaController {
      * Permite a usuarios autenticados registrar sus propias acciones
      */
     @PostMapping("/registrar")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TECNICO')")
     public ResponseEntity<AuditoriaDto> registrarMovimiento(
             @RequestParam String productId,
             @RequestParam(required = false) Integer cantidad,
@@ -115,7 +116,8 @@ public class AuditoriaController {
             @RequestParam(required = false) java.math.BigDecimal precioFinal,
             @RequestParam String tipo,
             @RequestParam String descripcion,
-            @RequestParam String usuarioUsername,
+            @RequestParam(required = false) String usuarioUsername,
+            Authentication authentication,
             @RequestParam(required = false) String referencia) {
         Integer cantidadInicialFinal = cantidadInicial != null ? cantidadInicial : cantidad;
         Integer cantidadFinalFinal = cantidadFinal != null ? cantidadFinal : cantidadInicialFinal;
@@ -128,7 +130,7 @@ public class AuditoriaController {
                 precioFinal,
                 tipo,
                 descripcion,
-                usuarioUsername,
+                authentication.getName(),
                 referencia
         );
         return ResponseEntity.ok(movimiento);

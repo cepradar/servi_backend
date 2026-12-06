@@ -68,37 +68,49 @@ public class SecurityConfig {
             }))
             .authorizeHttpRequests(auth -> auth
     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-    .requestMatchers("/auth/register", "/auth/register-client", "/auth/login", "/api/public/**").permitAll()
+    .requestMatchers("/auth/register").hasRole("ADMIN")
+    .requestMatchers("/auth/register-client", "/auth/login").permitAll()
+    .requestMatchers(HttpMethod.GET,
+        "/api/public/landing",
+        "/api/public/productos",
+        "/api/public/productos/**",
+        "/api/public/servicios").permitAll()
     // Permitir acceso root e index.html para facilitar carga del landing page
     .requestMatchers(HttpMethod.GET, "/", "/index.html").permitAll()
     .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
     .requestMatchers(HttpMethod.GET, "/api/company/info", "/api/company/*/logo", "/api/company/*/logo2").permitAll()
-    .requestMatchers(HttpMethod.POST, "/api/company/*/logo", "/api/company/*/logo2").hasRole("ADMIN")
-    .requestMatchers(HttpMethod.POST, "/api/company/crear").hasRole("ADMIN")
-    .requestMatchers(HttpMethod.PUT, "/api/company/**").hasRole("ADMIN")
+    .requestMatchers(HttpMethod.POST, "/api/company/*/logo", "/api/company/*/logo2")
+        .hasAuthority("config.company.write")
+    .requestMatchers(HttpMethod.POST, "/api/company/crear").hasAuthority("config.company.write")
+    .requestMatchers(HttpMethod.PUT, "/api/company/**")
+        .hasAuthority("config.company.write")
     .requestMatchers("/auth/update-profile-picture", "/auth/update-password", "/auth/logout").authenticated()
 
     // Requiere el rol ADMIN para configuración crítica
-    .requestMatchers(HttpMethod.GET, "/api/categories/listarCategoria").hasAnyRole("ADMIN", "CLIENTE", "TECNICO")
-    .requestMatchers(HttpMethod.GET, "/api/products/listar").hasAnyRole("ADMIN", "CLIENTE", "TECNICO")
-    .requestMatchers(HttpMethod.GET, "/api/servicios/activos").authenticated()  // Lista activos: cualquier usuario autenticado
+    .requestMatchers(HttpMethod.GET, "/api/categories/listarCategoria").hasAnyRole("ADMIN", "TECNICO")
+    .requestMatchers(HttpMethod.GET, "/api/products/listar").hasAnyRole("ADMIN", "TECNICO")
+    .requestMatchers(HttpMethod.POST, "/api/ventas/checkout").hasAuthority("ecommerce.read")
+    .requestMatchers(HttpMethod.GET, "/api/ventas/mis-compras").hasAuthority("ecommerce.read")
+    .requestMatchers(HttpMethod.POST, "/api/pagos/nequi/webhook").permitAll()
+    .requestMatchers("/api/pagos/nequi/ventas/**").hasAuthority("ecommerce.read")
+    .requestMatchers(HttpMethod.GET, "/api/servicios/activos").hasAnyRole("ADMIN", "TECNICO")
     .requestMatchers(HttpMethod.GET, "/api/servicios/**").hasAnyRole("ADMIN", "TECNICO")  // Listar/leer: admin y técnico
     .requestMatchers("/api/servicios/**").hasRole("ADMIN")  // Crear/editar/eliminar: solo admin
     .requestMatchers("/api/products/**", "/api/categories/**", "/products/**").hasRole("ADMIN")
-    .requestMatchers(HttpMethod.POST, "/api/auditoria/registrar").authenticated() // Permitir registro de eventos a usuarios autenticados
+    .requestMatchers(HttpMethod.POST, "/api/auditoria/registrar").hasAnyRole("ADMIN", "TECNICO")
     .requestMatchers("/api/auditoria/**").hasAnyRole("ADMIN", "TECNICO")
     .requestMatchers("/api/ventas/**").hasAnyRole("ADMIN", "TECNICO")
 
     // Sedes — gestión solo ADMIN, consulta de sedes propias para todos los autenticados
-    .requestMatchers(HttpMethod.GET, "/api/sedes/activas").authenticated()
-    .requestMatchers(HttpMethod.GET, "/api/sedes/mis-sedes").authenticated()
+    .requestMatchers(HttpMethod.GET, "/api/sedes/activas").hasAnyRole("ADMIN", "TECNICO")
+    .requestMatchers(HttpMethod.GET, "/api/sedes/mis-sedes").hasAnyRole("ADMIN", "TECNICO")
     .requestMatchers(HttpMethod.GET, "/api/sedes/**").hasAnyRole("ADMIN", "TECNICO")
     .requestMatchers("/api/sedes/**").hasRole("ADMIN")
 
     .requestMatchers("/api/permissions/me").authenticated()
     .requestMatchers("/api/permissions/role/**").hasRole("ADMIN")
     .requestMatchers("/api/permissions/**").hasRole("ADMIN")
-    .requestMatchers(HttpMethod.GET, "/api/roles/active").authenticated()
+    .requestMatchers(HttpMethod.GET, "/api/roles/active").hasRole("ADMIN")
     .requestMatchers("/api/roles/**").hasRole("ADMIN")
     
     // Permite usuarios autenticados para gestión de clientes y servicios
@@ -109,7 +121,7 @@ public class SecurityConfig {
     .requestMatchers("/api/marcas-electrodomestico/**").authenticated()
     .requestMatchers("/api/categorias-electrodomestico/**").authenticated()
     .requestMatchers("/api/documento-tipos/**").hasRole("ADMIN")
-    .requestMatchers("/api/users/technicians").authenticated() // Para asignar técnicos en órdenes
+    .requestMatchers("/api/users/technicians").hasAnyRole("ADMIN", "TECNICO")
     .requestMatchers("/api/reportes/**").authenticated() // Acceso autenticado; @PreAuthorize controla roles en cada endpoint
 
     .anyRequest().authenticated()

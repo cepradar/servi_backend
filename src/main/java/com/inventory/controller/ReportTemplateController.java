@@ -46,11 +46,11 @@ public class ReportTemplateController {
     }
 
     /**
-     * Sube una plantilla nueva (.jrxml o .jasper).
+     * Sube una plantilla nueva en formato .jrxml.
      * Soporta los campos nuevos de módulo y tipoDocumento.
      */
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyAuthority('reports.upload','report_template_create')")
+    @PreAuthorize("hasRole('ADMIN') and hasAnyAuthority('reports.upload','report_template_create')")
     public ResponseEntity<ReportTemplateDto> subir(
             @RequestParam("nombre") String nombre,
             @RequestParam(value = "tipoReporte", required = false) String tipoReporte,

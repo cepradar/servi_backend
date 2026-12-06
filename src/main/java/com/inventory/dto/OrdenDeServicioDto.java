@@ -30,6 +30,11 @@ public class OrdenDeServicioDto {
     private BigDecimal costoServicio;
     private BigDecimal costoRepuestos;
     private BigDecimal totalCosto;
+    private String formaPago;
+    private boolean pagoConfirmado;
+    private LocalDateTime fechaPagoConfirmado;
+    private String estadoFacturacion;
+    private String motivoErrorDian;
     private String estado;
     private LocalDateTime fechaIngreso;
     private LocalDateTime fechaSalida;
@@ -111,6 +116,19 @@ public class OrdenDeServicioDto {
 
     public BigDecimal getTotalCosto() { return totalCosto; }
     public void setTotalCosto(BigDecimal totalCosto) { this.totalCosto = totalCosto; }
+
+    public String getFormaPago() { return formaPago; }
+    public void setFormaPago(String formaPago) { this.formaPago = formaPago; }
+
+    public boolean isPagoConfirmado() { return pagoConfirmado; }
+    public void setPagoConfirmado(boolean pagoConfirmado) { this.pagoConfirmado = pagoConfirmado; }
+
+    public LocalDateTime getFechaPagoConfirmado() { return fechaPagoConfirmado; }
+    public void setFechaPagoConfirmado(LocalDateTime fechaPagoConfirmado) { this.fechaPagoConfirmado = fechaPagoConfirmado; }
+    public String getEstadoFacturacion() { return estadoFacturacion; }
+    public void setEstadoFacturacion(String estadoFacturacion) { this.estadoFacturacion = estadoFacturacion; }
+    public String getMotivoErrorDian() { return motivoErrorDian; }
+    public void setMotivoErrorDian(String motivoErrorDian) { this.motivoErrorDian = motivoErrorDian; }
 
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }

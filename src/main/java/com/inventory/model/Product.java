@@ -19,6 +19,9 @@ public class Product {
     private String name;
     private String description;
 
+    @Column(name = "image_path", length = 255)
+    private String imagePath;
+
     /** Precio de venta al público. */
     private double price;
 
@@ -151,6 +154,14 @@ public class Product {
     
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getImagePath() {
+        return imagePath;
+    }
+
+    public void setImagePath(String imagePath) {
+        this.imagePath = imagePath;
     }
 
 }

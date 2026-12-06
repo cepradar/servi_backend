@@ -7,6 +7,7 @@ import com.inventory.model.Sede;
 import com.inventory.model.UsuarioSede;
 import com.inventory.model.User;
 import com.inventory.repository.SedeRepository;
+import com.inventory.repository.EnvaseFacturacionRepository;
 import com.inventory.repository.UsuarioSedeRepository;
 import com.inventory.repository.UserRepository;
 import org.slf4j.Logger;
@@ -30,6 +31,9 @@ public class SedeService {
 
     @Autowired
     private UsuarioSedeRepository usuarioSedeRepository;
+
+    @Autowired
+    private EnvaseFacturacionRepository envaseFacturacionRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -56,6 +60,7 @@ public class SedeService {
         sede.setActivo(dto.getActivo() != null ? dto.getActivo() : true);
         if (dto.getPrefijoVentas() != null) sede.setPrefijoCodigoVenta(dto.getPrefijoVentas().trim().toUpperCase());
         if (dto.getPrefijoOrdenes() != null) sede.setPrefijoCodigoOrden(dto.getPrefijoOrdenes().trim().toUpperCase());
+        aplicarEnvaseFacturacion(sede, dto.getEnvaseFacturacionId());
 
         Sede guardada = sedeRepository.save(sede);
         log.info("Sede creada: {} - {}", guardada.getCodigoSede(), guardada.getNombre());
@@ -82,6 +87,7 @@ public class SedeService {
         if (dto.getActivo() != null) sede.setActivo(dto.getActivo());
         if (dto.getPrefijoVentas() != null) sede.setPrefijoCodigoVenta(dto.getPrefijoVentas().trim().toUpperCase());
         if (dto.getPrefijoOrdenes() != null) sede.setPrefijoCodigoOrden(dto.getPrefijoOrdenes().trim().toUpperCase());
+        aplicarEnvaseFacturacion(sede, dto.getEnvaseFacturacionId());
 
         Sede actualizada = sedeRepository.save(sede);
         log.info("Sede actualizada: {}", actualizada.getCodigoSede());
@@ -261,9 +267,27 @@ public class SedeService {
         dto.setPrefijoOrdenes(sede.getPrefijoCodigoOrden());
         dto.setConsecutivoVentas(sede.getConsecutivoVentas());
         dto.setConsecutivoOrdenes(sede.getConsecutivoOrdenes());
+        if (sede.getEnvaseFacturacion() != null) {
+            dto.setEnvaseFacturacionId(sede.getEnvaseFacturacion().getId());
+            dto.setEnvaseFacturacionCodigo(sede.getEnvaseFacturacion().getCodigo());
+            dto.setEnvaseFacturacionNombre(sede.getEnvaseFacturacion().getNombre());
+        }
         dto.setFechaCreacion(sede.getFechaCreacion());
         dto.setFechaActualizacion(sede.getFechaActualizacion());
         return dto;
+    }
+
+    private void aplicarEnvaseFacturacion(Sede sede, Long envaseId) {
+        if (envaseId == null) {
+            sede.setEnvaseFacturacion(null);
+            return;
+        }
+        var envase = envaseFacturacionRepository.findById(envaseId)
+                .orElseThrow(() -> new IllegalArgumentException("Envase facturador no encontrado: " + envaseId));
+        if (!envase.isActivo()) {
+            throw new IllegalArgumentException("No se puede asignar un envase facturador inactivo.");
+        }
+        sede.setEnvaseFacturacion(envase);
     }
 
     private UsuarioSedeDto convertirUsuarioSedeADto(UsuarioSede us) {

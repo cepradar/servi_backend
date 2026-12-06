@@ -4,6 +4,7 @@ import com.inventory.dto.ServicioDto;
 import com.inventory.model.CategoriaElectrodomestico;
 import com.inventory.model.Servicio;
 import com.inventory.repository.CategoriaElectrodomesticoRepository;
+import com.inventory.repository.CategoriaServicioRepository;
 import com.inventory.repository.ServicioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,9 @@ public class ServicioService {
     @Autowired
     private CategoriaElectrodomesticoRepository categoriaElectrodomesticoRepository;
 
+    @Autowired
+    private CategoriaServicioRepository categoriaServicioRepository;
+
     /** Lista todos los servicios (activos e inactivos). */
     public List<ServicioDto> listar() {
         return servicioRepository.findAll().stream()
@@ -35,6 +39,20 @@ public class ServicioService {
         return servicioRepository.findByActivoTrueOrderByNombreAsc().stream()
                 .map(ServicioDto::new)
                 .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ServicioDto> listarActivosParaElectrodomestico(String tipoElectrodomestico) {
+        if (tipoElectrodomestico == null || tipoElectrodomestico.isBlank()
+                || "SIN ESPECIFICAR".equalsIgnoreCase(tipoElectrodomestico.trim())) {
+            return servicioRepository.findByActivoTrueOrderByNombreAsc().stream()
+                    .filter(servicio -> servicio.getCategoriaElectrodomestico() == null)
+                    .map(ServicioDto::new)
+                    .toList();
+        }
+        return servicioRepository.findActivosParaElectrodomestico(tipoElectrodomestico.trim()).stream()
+                .map(ServicioDto::new)
+                .toList();
     }
 
     /** Obtiene un servicio por ID. */
@@ -57,6 +75,7 @@ public class ServicioService {
 
         dto.setCodigo(codigo);
         Servicio servicio = ServicioDto.toServicio(dto);
+        resolverCategoriaServicio(servicio, dto.getCategoriaServicioId(), dto.getCategoriaServicio());
         resolverCategoriaElectrodomestico(servicio, dto.getCategoriaElectrodomesticoId());
         return new ServicioDto(servicioRepository.save(servicio));
     }
@@ -78,11 +97,23 @@ public class ServicioService {
         servicio.setPrecioBase(dto.getPrecioBase() != null ? dto.getPrecioBase() : servicio.getPrecioBase());
         servicio.setDuracionEstimadaMinutos(dto.getDuracionEstimadaMinutos());
         servicio.setGarantiaDias(dto.getGarantiaDias() != null ? dto.getGarantiaDias() : servicio.getGarantiaDias());
-        servicio.setCategoriaServicio(dto.getCategoriaServicio());
+        resolverCategoriaServicio(servicio, dto.getCategoriaServicioId(), dto.getCategoriaServicio());
         resolverCategoriaElectrodomestico(servicio, dto.getCategoriaElectrodomesticoId());
         servicio.setActivo(dto.isActivo());
 
         return new ServicioDto(servicioRepository.save(servicio));
+    }
+
+    private void resolverCategoriaServicio(Servicio servicio, Long categoriaId, String nombre) {
+        var registrada = categoriaId != null
+                ? categoriaServicioRepository.findById(categoriaId)
+                    .orElseThrow(() -> new IllegalArgumentException("La categoría de servicio no existe: " + categoriaId))
+                : categoriaServicioRepository.findByNombreIgnoreCase(nombre == null ? "" : nombre.trim())
+                    .orElseThrow(() -> new IllegalArgumentException("Debe seleccionar una categoría de servicio válida."));
+        if (!registrada.isActivo()) {
+            throw new IllegalArgumentException("La categoría de servicio está inactiva: " + registrada.getNombre());
+        }
+        servicio.setCategoria(registrada);
     }
 
     /** Resuelve y asigna la FK de CategoriaElectrodomestico; si id es null la borra. */

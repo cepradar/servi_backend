@@ -15,6 +15,8 @@ import java.util.Map;
 @RequestMapping("/api/configuracion-global")
 public class ConfiguracionGlobalController {
 
+    private static final String CLAVE_PROTEGIDA = "facturacion.";
+
     @Autowired
     private ConfiguracionGlobalRepository configuracionGlobalRepository;
 
@@ -40,7 +42,7 @@ public class ConfiguracionGlobalController {
             Authentication auth) {
 
         String nuevoValor = body.get("valor");
-        if (nuevoValor == null) {
+        if (nuevoValor == null || clave.startsWith(CLAVE_PROTEGIDA)) {
             return ResponseEntity.badRequest().build();
         }
 
@@ -57,7 +59,7 @@ public class ConfiguracionGlobalController {
     @PostMapping("/crear")
     @PreAuthorize("hasAuthority('config.global.create')")
     public ResponseEntity<ConfiguracionGlobal> crear(@RequestBody ConfiguracionGlobal dto, Authentication auth) {
-        if (dto.getClave() == null || dto.getClave().isBlank()) {
+        if (dto.getClave() == null || dto.getClave().isBlank() || dto.getClave().startsWith(CLAVE_PROTEGIDA)) {
             return ResponseEntity.badRequest().build();
         }
         if (auth != null) dto.setModificadoPor(auth.getName());
@@ -67,6 +69,9 @@ public class ConfiguracionGlobalController {
     @DeleteMapping("/{clave}")
     @PreAuthorize("hasAuthority('config.global.delete')")
     public ResponseEntity<Void> eliminar(@PathVariable String clave) {
+        if (clave.startsWith(CLAVE_PROTEGIDA)) {
+            return ResponseEntity.badRequest().build();
+        }
         if (!configuracionGlobalRepository.existsById(clave)) {
             return ResponseEntity.notFound().build();
         }

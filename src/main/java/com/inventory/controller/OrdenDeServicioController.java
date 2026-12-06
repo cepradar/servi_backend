@@ -1,6 +1,7 @@
 package com.inventory.controller;
 
 import com.inventory.dto.OrdenDeServicioDto;
+import com.inventory.service.CierreFacturacionService;
 import com.inventory.service.DocumentoGeneradorService;
 import com.inventory.service.OrdenDeServicioService;
 import org.slf4j.Logger;
@@ -13,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 
 import java.util.List;
 import java.util.Map;
@@ -29,11 +31,14 @@ public class OrdenDeServicioController {
     @Autowired
     private DocumentoGeneradorService documentoGeneradorService;
 
+    @Autowired
+    private CierreFacturacionService cierreFacturacionService;
+
     @PostMapping("/registrar")
     @PreAuthorize("hasAuthority('orders.create')")
     public ResponseEntity<?> registrar(@RequestBody OrdenDeServicioDto dto, Authentication auth) {
         try {
-            log.info("Recibiendo solicitud de registro de servicio: {}", dto);
+            log.info("Recibiendo solicitud de registro de servicio");
             OrdenDeServicioDto created = service.registrarServicio(dto, auth.getName());
             log.info("Servicio registrado exitosamente con ID: {}", created.getId());
             return ResponseEntity.ok(created);
@@ -43,18 +48,37 @@ public class OrdenDeServicioController {
         }
     }
 
+    private boolean isAdmin(Authentication auth) {
+        return auth.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    private List<OrdenDeServicioDto> ordenesVisiblesPara(List<OrdenDeServicioDto> ordenes,
+                                                          Authentication auth) {
+        if (isAdmin(auth)) {
+            return ordenes;
+        }
+        return ordenes.stream()
+                .filter(orden -> auth.getName().equals(orden.getTecnicoAsignadoUsername()))
+                .toList();
+    }
+
         @GetMapping("/form-data")
-        @PreAuthorize("hasAuthority('orders.read')")
+            @PreAuthorize("hasAuthority('orders.read') and hasRole('ADMIN')")
         public ResponseEntity<java.util.Map<String, Object>> formData() {
             return ResponseEntity.ok(service.listarFormData());
         }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('orders.assign_tech','orders.update')")
-    public ResponseEntity<?> actualizar(@PathVariable String id, @RequestBody OrdenDeServicioDto dto) {
-        try {
-            OrdenDeServicioDto updated = service.actualizarServicio(id, dto);
-            return ResponseEntity.ok(updated);
+    @PreAuthorize("hasAnyAuthority('orders.assign_tech','orders.update') and hasRole('ADMIN')")
+        public ResponseEntity<?> actualizar(@PathVariable String id, @RequestBody OrdenDeServicioDto dto,
+                                            Authentication auth) {
+            try {
+                boolean isAdmin = isAdmin(auth);
+                OrdenDeServicioDto updated = service.actualizarServicio(id, dto, auth.getName(), isAdmin);
+                return ResponseEntity.ok(updated);
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
         }
@@ -62,10 +86,15 @@ public class OrdenDeServicioController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('orders.pdf','orders.read')")
-    public ResponseEntity<?> obtener(@PathVariable String id) {
+    public ResponseEntity<?> obtener(@PathVariable String id, Authentication auth) {
         try {
+            if (!isAdmin(auth)) {
+                service.validarAccesoOrden(id, auth.getName());
+            }
             OrdenDeServicioDto dto = service.obtenerServicioPorId(id);
             return ResponseEntity.ok(dto);
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Error: " + e.getMessage());
         }
@@ -73,10 +102,10 @@ public class OrdenDeServicioController {
 
     @GetMapping("/cliente/{clienteId}")
     @PreAuthorize("hasAuthority('orders.read')")
-    public ResponseEntity<?> porCliente(@PathVariable String clienteId) {
+    public ResponseEntity<?> porCliente(@PathVariable String clienteId, Authentication auth) {
         try {
             List<OrdenDeServicioDto> list = service.obtenerServiciosPorCliente(clienteId);
-            return ResponseEntity.ok(list);
+            return ResponseEntity.ok(ordenesVisiblesPara(list, auth));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error: " + e.getMessage());
         }
@@ -84,10 +113,11 @@ public class OrdenDeServicioController {
 
     @GetMapping("/cliente/{clienteId}/{tipoDocumentoId}")
     @PreAuthorize("hasAuthority('orders.read')")
-    public ResponseEntity<?> porCliente(@PathVariable String clienteId, @PathVariable String tipoDocumentoId) {
+    public ResponseEntity<?> porCliente(@PathVariable String clienteId, @PathVariable String tipoDocumentoId,
+                                        Authentication auth) {
         try {
             List<OrdenDeServicioDto> list = service.obtenerServiciosPorCliente(clienteId, tipoDocumentoId);
-            return ResponseEntity.ok(list);
+            return ResponseEntity.ok(ordenesVisiblesPara(list, auth));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error: " + e.getMessage());
         }
@@ -95,10 +125,10 @@ public class OrdenDeServicioController {
 
     @GetMapping("/listar")
     @PreAuthorize("hasAuthority('orders.read')")
-    public ResponseEntity<?> listar() {
+    public ResponseEntity<?> listar(Authentication auth) {
         try {
             List<OrdenDeServicioDto> list = service.obtenerTodosServicios();
-            return ResponseEntity.ok(list);
+            return ResponseEntity.ok(ordenesVisiblesPara(list, auth));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error: " + e.getMessage());
         }
@@ -109,7 +139,7 @@ public class OrdenDeServicioController {
      * Usada por la pantalla "Asignar Técnico".
      */
     @GetMapping("/pendientes-asignacion")
-    @PreAuthorize("hasAuthority('orders.read')")
+    @PreAuthorize("hasAuthority('orders.read') and hasRole('ADMIN')")
     public ResponseEntity<?> pendientesAsignacion() {
         try {
             List<OrdenDeServicioDto> list = service.obtenerOrdenesParaAsignar();
@@ -124,7 +154,7 @@ public class OrdenDeServicioController {
      * Body: { "tecnicoUsername": "username_del_tecnico" }
      */
     @PostMapping("/{id}/asignar-tecnico")
-    @PreAuthorize("hasAuthority('orders.update')")
+    @PreAuthorize("hasAuthority('orders.assign_tech') and hasRole('ADMIN')")
     public ResponseEntity<?> asignarTecnico(@PathVariable String id,
                                              @RequestBody Map<String, String> body,
                                              Authentication auth) {
@@ -163,10 +193,10 @@ public class OrdenDeServicioController {
      */
     @GetMapping("/ordenes-para-entregar")
     @PreAuthorize("hasAuthority('orders.read')")
-    public ResponseEntity<?> obtenerOrdenesParaEntregar() {
+    public ResponseEntity<?> obtenerOrdenesParaEntregar(Authentication auth) {
         try {
             List<OrdenDeServicioDto> list = service.obtenerOrdenesParaEntregar();
-            return ResponseEntity.ok(list);
+            return ResponseEntity.ok(ordenesVisiblesPara(list, auth));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error: " + e.getMessage());
         }
@@ -187,14 +217,32 @@ public class OrdenDeServicioController {
             if (nuevoEstado == null || nuevoEstado.isBlank()) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("El campo 'estado' es obligatorio");
             }
-            boolean isAdmin = auth.getAuthorities().stream()
-                    .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+            boolean isAdmin = isAdmin(auth);
+            if (!isAdmin && "ENTREGADO".equalsIgnoreCase(nuevoEstado.trim())) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "La entrega debe realizarse mediante el flujo de entrega autorizado");
+            }
             OrdenDeServicioDto updated = service.cerrarOrdenPorTecnico(id, body, nuevoEstado, auth.getName(), isAdmin);
             log.info("Orden {} actualizada a estado {} por {}", id, nuevoEstado, auth.getName());
             return ResponseEntity.ok(updated);
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error al cerrar orden técnica {}: {}", id, e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
+        }
+    }
+
+    @PostMapping("/{id}/confirmar-pago")
+    @PreAuthorize("hasAuthority('orders.update')")
+    public ResponseEntity<?> confirmarPago(@PathVariable String id,
+                                           @Valid @RequestBody com.inventory.dto.ConfirmarPagoVentaRequest request,
+                                           Authentication auth) {
+        try {
+            return ResponseEntity.ok(service.confirmarPagoOrden(
+                    id, request.getFormaPago(), auth.getName(), isAdmin(auth)));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
         }
     }
 
@@ -203,11 +251,18 @@ public class OrdenDeServicioController {
      */
     @PutMapping("/{id}/entregar")
     @PreAuthorize("hasAuthority('orders.update')")
-    public ResponseEntity<?> entregarOrden(@PathVariable String id, Authentication auth) {
+    public ResponseEntity<?> entregarOrden(@PathVariable String id,
+                                       @RequestBody(required = false) Map<String, Boolean> request,
+                                       Authentication auth) {
         try {
-            OrdenDeServicioDto updated = service.entregarOrden(id, auth.getName());
+            OrdenDeServicioDto updated = service.entregarOrden(id, auth.getName(), isAdmin(auth));
+            boolean emitFe = request != null && Boolean.TRUE.equals(request.get("emitirFacturaElectronica"));
+            cierreFacturacionService.cerrarOrden(id, emitFe);
+            updated = service.obtenerServicioPorId(id);
             log.info("Orden {} marcada como ENTREGADA por {}", id, auth.getName());
             return ResponseEntity.ok(updated);
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error al entregar orden {}: {}", id, e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
@@ -215,18 +270,20 @@ public class OrdenDeServicioController {
     }
 
     @PutMapping("/{id}/estado/{estado}")
-    @PreAuthorize("hasAuthority('orders.update')")
+    @PreAuthorize("hasAuthority('orders.update') and hasRole('ADMIN')")
     public ResponseEntity<?> cambiarEstado(@PathVariable String id, @PathVariable String estado, Authentication auth) {
         try {
-            OrdenDeServicioDto updated = service.cambiarEstado(id, estado, auth.getName());
+            OrdenDeServicioDto updated = service.cambiarEstado(id, estado, auth.getName(), isAdmin(auth));
             return ResponseEntity.ok(updated);
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
         }
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('orders.delete')")
+    @PreAuthorize("hasAuthority('orders.delete') and hasRole('ADMIN')")
     public ResponseEntity<?> eliminar(@PathVariable String id) {
         try {
             service.eliminarServicio(id);
@@ -246,14 +303,8 @@ public class OrdenDeServicioController {
     public ResponseEntity<byte[]> descargarPdf(@PathVariable String id, Authentication auth) {
         try {
             // Validar acceso para técnicos: solo pueden descargar su propia orden
-            boolean isTecnico = auth.getAuthorities().stream()
-                    .anyMatch(a -> a.getAuthority().equals("ROLE_TECNICO"));
-            if (isTecnico) {
-                OrdenDeServicioDto orden = service.obtenerServicioPorId(id);
-                if (orden.getTecnicoAsignadoUsername() == null
-                        || !orden.getTecnicoAsignadoUsername().equals(auth.getName())) {
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-                }
+            if (!isAdmin(auth)) {
+                service.validarAccesoOrden(id, auth.getName());
             }
 
             byte[] pdfBytes = documentoGeneradorService.generarOrdenServicio(id);
@@ -265,26 +316,44 @@ public class OrdenDeServicioController {
 
             log.info("PDF generado para orden {} por {}", id, auth.getName());
             return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Error al generar PDF para orden {}: {}", id, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 
-    /**
-     * PDF de entrega: facturas de las ventas asociadas (si existen) + PDF de la orden.
-     */
+    /** Anula la orden de servicio (activo = false). */
+    @PostMapping("/{id}/anular")
+    @PreAuthorize("hasAuthority('orders.void') and hasRole('ADMIN')")
+    public ResponseEntity<?> anular(@PathVariable String id, Authentication auth) {
+        try {
+            return ResponseEntity.ok(service.anularOrden(id, auth.getName(), isAdmin(auth)));
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    /** Emite o recupera y devuelve la factura electrónica única de la orden y sus ventas asociadas. */
     @GetMapping("/{id}/pdf-entrega")
     @PreAuthorize("hasAuthority('orders.update')")
     public ResponseEntity<byte[]> descargarPdfEntrega(@PathVariable String id, Authentication auth) {
         try {
+            if (!isAdmin(auth)) {
+                service.validarAccesoOrden(id, auth.getName());
+            }
             byte[] pdfBytes = documentoGeneradorService.generarPdfEntrega(id);
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_PDF);
-            headers.setContentDispositionFormData("attachment", "entrega-" + id + ".pdf");
+            headers.setContentDispositionFormData("attachment", "documento-interno-" + id + ".pdf");
             headers.setContentLength(pdfBytes.length);
             return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
+        } catch (com.inventory.service.FacturacionDeshabilitadaException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
         } catch (Exception e) {
             log.error("Error al generar PDF de entrega para orden {}: {}", id, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();

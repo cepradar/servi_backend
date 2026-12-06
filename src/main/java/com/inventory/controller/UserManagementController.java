@@ -1,6 +1,7 @@
 package com.inventory.controller;
 
 import com.inventory.dto.UserDto;
+import com.inventory.dto.CreateUserRequest;
 import com.inventory.dto.UsuarioSedeDto;
 import com.inventory.model.User;
 import com.inventory.model.Rol;
@@ -99,7 +100,7 @@ public class UserManagementController {
 
     @PreAuthorize("hasAuthority('users.create')")
     @PostMapping
-    public ResponseEntity<UserDto> createUser(@RequestBody UserDto userDto) {
+    public ResponseEntity<UserDto> createUser(@RequestBody CreateUserRequest userDto) {
         try {
             // Buscar el rol en la base de datos
             Rol role = roleRepository.findByName(userDto.getRole());
@@ -111,7 +112,7 @@ public class UserManagementController {
             // Crear el DTO para registrar el usuario
             com.inventory.dto.UpdatePswUserDto updatePswUserDto = new com.inventory.dto.UpdatePswUserDto(
                 userDto.getUsername(),
-                "TempPassword123!",
+                userDto.getPassword(),
                 role
             );
             

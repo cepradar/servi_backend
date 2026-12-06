@@ -113,6 +113,22 @@ public class OrdenDeServicio {
     @Column(name = "fecha_entrega")
     private LocalDateTime fechaEntrega;
 
+    @Column(name = "forma_pago", length = 30)
+    private String formaPago;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "estado_facturacion", length = 20, nullable = false)
+    private EstadoFacturacion estadoFacturacion = EstadoFacturacion.PENDIENTE_FE;
+
+    @Column(name = "motivo_error_dian", columnDefinition = "TEXT")
+    private String motivoErrorDian;
+
+    @Column(name = "pago_confirmado", nullable = false)
+    private boolean pagoConfirmado;
+
+    @Column(name = "fecha_pago_confirmado")
+    private LocalDateTime fechaPagoConfirmado;
+
     @Column(nullable = false)
     private boolean entregado = false;
 
@@ -334,6 +350,20 @@ public class OrdenDeServicio {
 
     public LocalDateTime getFechaEntrega() { return fechaEntrega; }
     public void setFechaEntrega(LocalDateTime fechaEntrega) { this.fechaEntrega = fechaEntrega; }
+
+    public String getFormaPago() { return formaPago; }
+    public void setFormaPago(String formaPago) { this.formaPago = formaPago; }
+
+    public EstadoFacturacion getEstadoFacturacion() { return estadoFacturacion; }
+    public void setEstadoFacturacion(EstadoFacturacion estadoFacturacion) { this.estadoFacturacion = estadoFacturacion; }
+    public String getMotivoErrorDian() { return motivoErrorDian; }
+    public void setMotivoErrorDian(String motivoErrorDian) { this.motivoErrorDian = motivoErrorDian; }
+
+    public boolean isPagoConfirmado() { return pagoConfirmado; }
+    public void setPagoConfirmado(boolean pagoConfirmado) { this.pagoConfirmado = pagoConfirmado; }
+
+    public LocalDateTime getFechaPagoConfirmado() { return fechaPagoConfirmado; }
+    public void setFechaPagoConfirmado(LocalDateTime fechaPagoConfirmado) { this.fechaPagoConfirmado = fechaPagoConfirmado; }
 
     public boolean isEntregado() { return entregado; }
     public void setEntregado(boolean entregado) { this.entregado = entregado; }

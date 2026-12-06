@@ -41,7 +41,6 @@ public class JwtFilter extends OncePerRequestFilter {
 
     private static final List<String> PUBLIC_PATHS = List.of(
             "/auth/login",
-            "/auth/register",
             "/auth/register-client",
             "/api/public/**");
 
@@ -71,7 +70,7 @@ public class JwtFilter extends OncePerRequestFilter {
                 username = jwtUtil.extractUsername(jwt);
                 logger.debug("JWT found. Extracted username: {}", username);
             } catch (Exception e) {
-                logger.error("Error al extraer el username del token: {}", e.getMessage());
+                logger.warn("No se pudo validar el token de autenticación.");
                 username = null;
             }
         } else {
@@ -101,6 +100,12 @@ public class JwtFilter extends OncePerRequestFilter {
 
                 User userEntity = optUser.get();
 
+                if (!userEntity.isEnabled() || !userEntity.isAccountNonLocked()) {
+                    logger.warn("Token rechazado para una cuenta inactiva o bloqueada.");
+                    chain.doFilter(request, response);
+                    return;
+                }
+
                 // El JWT ya contiene la identidad. Validarlo con un UserDetails
                 // mínimo evita que un fallo secundario al cargar permisos convierta
                 // una sesión válida en 401 antes de evaluar @PreAuthorize.
@@ -125,16 +130,18 @@ public class JwtFilter extends OncePerRequestFilter {
 
                 String roleName = userEntity.getRole().getName().trim();
 
-                java.util.Collection authorities;
+                java.util.Collection<? extends org.springframework.security.core.GrantedAuthority> authorities;
                 try {
-                    // Los permisos actuales son la fuente de verdad; el claim perms
-                    // del JWT puede estar desactualizado después de cambiar roles.
-                    authorities = permissionService != null
-                            ? permissionService.getAuthoritiesForRole(roleName)
-                            : java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + roleName));
-                } catch (Exception permissionError) {
-                    logger.warn("No se pudieron cargar permisos para {}. Se conserva solo su rol.", username);
-                    authorities = java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + roleName));
+                    if (permissionService == null) {
+                        logger.error("El servicio de permisos no está disponible.");
+                        response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE, "No se pudieron verificar los permisos.");
+                        return;
+                    }
+                    authorities = permissionService.getAuthoritiesForRole(roleName);
+                } catch (RuntimeException permissionError) {
+                    logger.error("No se pudieron cargar permisos para {}.", username, permissionError);
+                    response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE, "No se pudieron verificar los permisos.");
+                    return;
                 }
 
                 UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
@@ -149,7 +156,8 @@ public class JwtFilter extends OncePerRequestFilter {
                 logger.debug("Usuario {} autenticado. Rol: {}. Authorities: {}", username, roleName, authorities);
 
             } catch (Exception e) {
-                logger.error("Error during authentication process for user {}: {}", username, e.getMessage());
+                logger.error("Error durante el proceso de autenticación para {}: {}",
+                        request.getRequestURI(), e.getClass().getSimpleName(), e);
             }
         } else if (SecurityContextHolder.getContext().getAuthentication() != null) {
             logger.debug("User already authenticated in SecurityContext for URI: {}", request.getRequestURI());

@@ -139,6 +139,7 @@ public class PermissionService {
                 }
 
                 java.util.List<String> codes = rolePermissionRepository.findActivePermissionCodesByRoleName(roleName);
+                codes = restrictClientPermissions(roleName, codes);
                 permissionsCache.put(roleName, new CachedPermissions(codes == null ? java.util.List.of() : codes, currentVersion));
                 return codes == null ? java.util.List.of() : codes;
     }
@@ -207,9 +208,12 @@ public class PermissionService {
             throw new IllegalArgumentException("Rol no encontrado: " + roleName);
 
         for (RolePermissionBulkDto dto : changes) {
-            Permisos permiso = permisosRepository.findByCode(dto.getPermissionCode())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Permiso no encontrado: " + dto.getPermissionCode()));
+            Permisos permiso = findOrCreateEcommercePermission(dto.getPermissionCode());
+            if (permiso == null) {
+                permiso = permisosRepository.findByCode(dto.getPermissionCode())
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Permiso no encontrado: " + dto.getPermissionCode()));
+            }
 
             Optional<RolePermission> existing = rolePermissionRepository.findByRoleNameAndPermissionCode(
                     roleName, dto.getPermissionCode());
@@ -242,6 +246,19 @@ public class PermissionService {
         rolesRepository.save(rol);
     }
 
+    private Permisos findOrCreateEcommercePermission(String permissionCode) {
+        if (!"ecommerce.read".equals(permissionCode)) {
+            return null;
+        }
+        return permisosRepository.findByCode(permissionCode)
+                .orElseGet(() -> permisosRepository.save(new Permisos(
+                        "ecommerce.read",
+                        "Ver Ecommerce",
+                        "ecommerce",
+                        null,
+                        "read")));
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     // Helpers privados
     // ─────────────────────────────────────────────────────────────────────────
@@ -259,9 +276,11 @@ public class PermissionService {
         return switch (moduleKey) {
             case "users" -> "Usuarios";
             case "inventory" -> "Inventario";
+            case "ecommerce" -> "Ecommerce";
             case "clients" -> "Clientes";
             case "sales" -> "Ventas";
             case "orders" -> "Órdenes de Servicio";
+            case "invoices" -> "Facturación Electrónica";
             case "audit" -> "Auditoría";
             case "config" -> "Configuración";
             case "reports" -> "Reportes";
@@ -316,6 +335,7 @@ public Collection<? extends GrantedAuthority> getAuthoritiesForRole(
                 .filter(Objects::nonNull)
                 .map(String::trim)
                 .filter(code -> !code.isBlank())
+                .filter(code -> !isRestrictedClientPermission(roleName, code))
                 .forEach(authorityNames::add);
     }
 
@@ -327,6 +347,21 @@ public Collection<? extends GrantedAuthority> getAuthoritiesForRole(
                     Collectors.toList()
             );
 }
+
+    private List<String> restrictClientPermissions(String roleName, List<String> codes) {
+        if (codes == null || roleName == null || !roleName.equalsIgnoreCase("CLIENTE")) {
+            return codes;
+        }
+        return codes.stream()
+                .filter(code -> !isRestrictedClientPermission(roleName, code))
+                .toList();
+    }
+
+    private boolean isRestrictedClientPermission(String roleName, String code) {
+        return roleName != null
+                && roleName.equalsIgnoreCase("CLIENTE")
+                && !"ecommerce.read".equals(code);
+    }
 
     /**
      * Genera variantes "alias" en español de un código de permiso.

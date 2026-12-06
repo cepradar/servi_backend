@@ -24,6 +24,7 @@ public class ProductDto {
     private java.math.BigDecimal impuesto;
     private java.time.LocalDateTime fechaCreacion;
     private java.time.LocalDateTime fechaActualizacion;
+    private String imageUrl;
 
     // Constructor con @JsonCreator para la deserialización
     @JsonCreator
@@ -79,6 +80,9 @@ public class ProductDto {
         this.impuesto = product.getImpuesto();
         this.fechaCreacion = product.getFechaCreacion();
         this.fechaActualizacion = product.getFechaActualizacion();
+        this.imageUrl = product.getImagePath() == null
+                ? null
+                : "/api/public/productos/" + product.getId() + "/imagen";
     }
     
 
@@ -172,6 +176,8 @@ public class ProductDto {
 
     public java.time.LocalDateTime getFechaCreacion() { return fechaCreacion; }
     public java.time.LocalDateTime getFechaActualizacion() { return fechaActualizacion; }
+
+    public String getImageUrl() { return imageUrl; }
 
     // Método para mostrar cómo deseas que se vea el DTO como String
     @Override

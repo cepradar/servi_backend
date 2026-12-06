@@ -20,5 +20,8 @@ public class SedeInitializer implements CommandLineRunner {
         if (sedeRepository.findById("SP").isEmpty()) {
             sedeRepository.save(new Sede("SP", "SERVI PRADA"));
         }
+        if (sedeRepository.findById("ONLINE").isEmpty()) {
+            sedeRepository.save(new Sede("ONLINE", "ONLINE"));
+        }
     }
 }

@@ -31,8 +31,12 @@ public class ServicioController {
     /** Lista solo los servicios activos. Disponible para cualquier usuario autenticado. */
     @GetMapping("/activos")
     @PreAuthorize("hasAuthority('services.read')")
-    public ResponseEntity<List<ServicioDto>> listarActivos() {
-        return ResponseEntity.ok(servicioService.listarActivos());
+    public ResponseEntity<List<ServicioDto>> listarActivos(
+            @RequestParam(required = false) String tipoElectrodomestico) {
+        List<ServicioDto> servicios = tipoElectrodomestico == null
+                ? servicioService.listarActivos()
+                : servicioService.listarActivosParaElectrodomestico(tipoElectrodomestico);
+        return ResponseEntity.ok(servicios);
     }
 
     /** Obtiene un servicio por ID. */

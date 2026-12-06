@@ -64,6 +64,10 @@ Copia `.env.example` a `.env` y ajusta los valores:
 | `APP_CORS_ORIGINS` | Orígenes CORS permitidos (coma) | `http://localhost:5173` |
 | `SERVER_PORT` | Puerto HTTP del servidor | `8080` |
 | `REPORTS_STORAGE_PATH` | Ruta de almacenamiento de reportes | `./reports-storage` |
+| `PRODUCT_IMAGES_STORAGE_PATH` | Directorio persistente para fotografías JPEG/PNG de productos | `./product-images` |
+| `PRODUCT_IMAGES_MAX_FILE_SIZE` | Tamaño máximo por fotografía, en bytes | `5242880` (5 MiB) |
+| `MULTIPART_MAX_FILE_SIZE` | Límite HTTP por archivo multipart (debe ser igual o mayor al límite de foto) | `10MB` |
+| `MULTIPART_MAX_REQUEST_SIZE` | Límite HTTP total multipart, incluido overhead | `10MB` |
 | `DDL_AUTO` | Estrategia Hibernate DDL | `update` |
 
 > **Producción:** Establece `DDL_AUTO=validate` y gestiona el esquema con Flyway/Liquibase.
@@ -85,6 +89,36 @@ java -jar target/inventory-backend-*.jar
 ```
 
 El servidor arranca en `http://localhost:8080`.
+
+---
+
+## Catálogo público y fotografías de productos
+
+Las rutas `GET /api/public/productos` y `GET /api/public/productos/{id}` exponen únicamente productos activos y campos comerciales. El listado permite `search`, `categoryId`, `sortBy` (`name` o `price`), `direction` (`asc` o `desc`), `page` y `size` (máximo 50). Las categorías disponibles se consultan en `GET /api/public/productos/categorias`. Una foto existente se lee en `GET /api/public/productos/{id}/imagen`; los productos sin foto devuelven `imageUrl: null` para usar el respaldo local del frontend. El listado también acepta `applianceTypeId`, y los tipos de electrodoméstico con productos activos se consultan en `GET /api/public/productos/tipos-electrodomestico`. `GET /api/public/servicios` lista los servicios activos (nombre, descripción, precio base, tiempo estimado, garantía, categoría y electrodoméstico) para el catálogo de servicios del landing, que abre WhatsApp con la solicitud prellenada.
+
+La carga/reemplazo y eliminación usan `POST /api/products/{id}/image` (multipart `file`) y `DELETE /api/products/{id}/image`. La consulta administrativa está en `GET /api/products/{id}/image`. Se conservan las comprobaciones de rol ADMIN y de los permisos existentes `inventory.update`/`products.update` para escritura y `inventory.read`/`products.read` para lectura. Solo se aceptan JPEG y PNG; se valida y decodifica el contenido real, se vuelve a codificar la imagen y se genera un nombre de servidor aleatorio.
+
+## Carrito y checkout
+
+El catálogo y sus precios vigentes son de lectura pública. `POST /api/ventas/checkout` y `GET /api/ventas/mis-compras` requieren una sesión autenticada con el permiso `ecommerce.read`; cualquier rol puede usar el flujo si tiene ese permiso, sin abrir las operaciones administrativas de ventas. El documento de la cuenta autenticada debe coincidir con el documento del perfil en `clientes`. Para NIT con dígito verificador, se acepta tanto el NIT completo como el valor sin ese dígito, con o sin guion cuando el dígito está concatenado. Si no existe un perfil coincidente o el documento no identifica uno de forma única, se debe corregir el documento o el perfil antes de volver a intentar la compra. El historial devuelve solo compras Ecommerce del comprador autenticado; no acepta un ID de cliente o usuario desde el navegador.
+
+El backend crea una venta `ABIERTA` con sede `ONLINE` y la atribuye al usuario autenticado que realiza la compra. No se requiere una cuenta técnica o reservada para registrar ventas Ecommerce. La migración V11 agrega `venta.checkout_key`, una clave idempotente única por intento.
+
+Los precios y subtotales se toman de los productos en el servidor; el precio enviado por el navegador solo permite detectar cambios y exigir una nueva confirmación. El stock se valida al crear el checkout, pero solo se descuenta, con bloqueo transaccional y auditoría, cuando el personal confirma el pago mediante el flujo protegido existente. El checkout no marca la venta como pagada, no emite factura ni solicita dirección o pago en línea. El autorregistro público se realiza mediante `POST /auth/register-client`, que asigna exclusivamente el rol existente `CLIENTE`; `POST /auth/register` permanece reservado a ADMIN. El rol CLIENTE no recibe permisos administrativos. Contrasta la migración con el esquema de PostgreSQL del entorno antes del despliegue.
+
+## Pagos con Nequi Push (sandbox)
+
+**Estado: el adaptador HTTP de Nequi NO está implementado.** El contrato oficial (autenticación, creación del pago, `getstatus`, reverso y webhook) requiere login en el portal de Nequi y no se pudo consultar, por lo que no se inventó. Todo lo demás está listo: la interfaz `NequiGateway` (`com.inventory.payment.nequi`), la máquina de estados, la idempotencia, el webhook, la conciliación con la venta y la UI. Hoy `ContractPendingNequiGateway` responde con error explícito `NEQUI_CONTRACT_NOT_IMPLEMENTED` (HTTP 503) sin tocar la red. No hay pruebas contra el sandbox real ni certificación Nequi.
+
+- Migración `V12__pago_transaccion.sql`: tabla `pago_transaccion` con índices únicos por referencia de comercio, clave de idempotencia y un índice parcial que impide más de un cobro activo o aprobado por venta.
+- Endpoints: `POST /api/pagos/nequi/ventas/{ventaId}` (inicia; body `phoneNumber` `^3\d{9}$` e `idempotencyKey` UUID) y `GET /api/pagos/nequi/ventas/{ventaId}` (estado), ambos con `ecommerce.read` y solo para el dueño de la compra. `POST /api/pagos/nequi/webhook` es público: su contenido nunca prueba el pago, solo identifica la transacción, y el resultado siempre se confirma con la consulta de estado.
+- Estados: CREATING, PENDING, UNCERTAIN, APPROVED, REJECTED, EXPIRED, CANCELLED, FAILED. Un timeout o respuesta ilegible deja el pago en UNCERTAIN (no se reintenta el cobro); el estado EXPIRED solo lo fija el proveedor (expiración de 45 min configurable).
+- Al aprobarse, la venta pasa de `ABIERTA` a `PAGADA` con forma de pago `NEQUI` y descuenta stock una sola vez. Nunca se factura. Si no es posible (p. ej. sin stock), el pago queda con `requiere_revision`.
+- Solo se guardan los últimos 4 dígitos del celular; no se registran secretos ni teléfonos en logs.
+- Configuración (variables de entorno, vacías por defecto; la app arranca sin ellas): `NEQUI_ENABLED`, `NEQUI_ENVIRONMENT` (solo `SANDBOX`; los hosts productivos `api.nequi.com`/`oauth.nequi.com` se rechazan), `NEQUI_BASE_URL`, `NEQUI_AUTH_URL`, `NEQUI_CLIENT_ID`, `NEQUI_CLIENT_SECRET`. Hosts sandbox vistos en el portal: `https://api.sandbox.nequi.com/` y `https://oauth.sandbox.nequi.com/`.
+- Pendiente de contrato: adaptador `NequiGateway`, formato del teléfono y moneda, validación/firma del webhook y el servicio de **reverso** (obligatorio para certificar; no está aún en la interfaz).
+- Pruebas manuales requeridas para certificar: pago aprobado, rechazado, expirado a los 45 min, número sin Nequi y reverso.
+- La concurrencia real solo la garantizan el bloqueo de fila y los índices únicos de PostgreSQL; las pruebas unitarias usan un gateway simulado y no la demuestran.
 
 ---
 
@@ -136,7 +170,7 @@ El artefacto generado queda en `target/` con nombre `inventory-backend-<version>
 
 ```bash
 sudo useradd --system --home /opt/inventory-backend --shell /usr/sbin/nologin inventory
-sudo mkdir -p /opt/inventory-backend /var/lib/inventory-backend/reports-storage
+sudo mkdir -p /opt/inventory-backend /var/lib/inventory-backend/reports-storage /var/lib/inventory-backend/product-images
 sudo chown -R inventory:inventory /opt/inventory-backend /var/lib/inventory-backend
 
 sudo cp "$(find target -maxdepth 1 -name 'inventory-backend-*.jar' ! -name '*.original' | head -n1)" /opt/inventory-backend/app.jar
@@ -158,7 +192,13 @@ APP_CORS_ORIGINS=https://tu-frontend.com
 DDL_AUTO=validate
 SERVER_PORT=8080
 REPORTS_STORAGE_PATH=/var/lib/inventory-backend/reports-storage
+PRODUCT_IMAGES_STORAGE_PATH=/var/lib/inventory-backend/product-images
+PRODUCT_IMAGES_MAX_FILE_SIZE=5242880
+MULTIPART_MAX_FILE_SIZE=10MB
+MULTIPART_MAX_REQUEST_SIZE=10MB
 ```
+
+El directorio `PRODUCT_IMAGES_STORAGE_PATH` debe existir o ser creable por el usuario del servicio y debe residir en almacenamiento persistente (no en `/tmp`, el directorio del JAR ni un filesystem efímero). Conserva ese volumen al actualizar la aplicación. Flyway aplica `V10__add_product_image_path.sql`; en producción la migración añade una columna nullable y conserva los productos existentes. Las imágenes se sirven desde Spring Boot, por lo que Nginx no requiere una ruta especial para ellas.
 
 ### 5. Registrar el servicio
 
@@ -297,6 +337,7 @@ src/main/resources/
 5. Verificar `http://localhost:8080/actuator/health/readiness`.
 6. Registrar el backend como servicio `systemd` cuando aplique.
 7. Activar HTTPS mediante un proxy inverso (Nginx, Traefik, etc.).
+8. Para inicializar una base de datos sin cuentas, definir `APP_BOOTSTRAP_ADMIN_PASSWORD` en el entorno seguro del servicio antes del primer arranque. La cuenta `ADMIN` solo se crea si esa variable está configurada y la cuenta aún no existe. `APP_BOOTSTRAP_TECHNICIAN_PASSWORD` es opcional y crea la cuenta inicial `TECNICO`; no hay contraseñas predeterminadas. No guardar estos valores en el repositorio y retirar las variables de inicialización después de crear las cuentas.
 
 ---
 

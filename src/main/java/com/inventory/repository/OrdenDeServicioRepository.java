@@ -1,6 +1,7 @@
 package com.inventory.repository;
 
 import com.inventory.model.OrdenDeServicio;
+import com.inventory.model.EstadoFacturacion;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -13,6 +14,8 @@ import java.util.List;
 
 @Repository
 public interface OrdenDeServicioRepository extends JpaRepository<OrdenDeServicio, String> {
+
+       List<OrdenDeServicio> findByEstadoFacturacionInAndEntregadoTrueOrderByFechaEntregaDesc(List<EstadoFacturacion> estados);
 
        @Lock(LockModeType.PESSIMISTIC_WRITE)
        @Query("SELECT s FROM OrdenDeServicio s WHERE s.id = :id")

@@ -1,0 +1,74 @@
+{
+  "factura": {
+    "consecutivo": "FE-000123",
+    "prefijo": "FE",
+    "numero": 123,
+    "tipo_documento": "FACTURA_ELECTRONICA_VENTA",
+    "origen_tipo": "ORDEN_SERVICIO",
+    "origen_id": "SP-O-000037",
+    "fecha_expedicion": "2026-10-24T10:28:16-05:00",
+    "fecha_vencimiento": "2026-10-24",
+    "forma_pago": "CONTADO",
+    "medio_pago": "NEQUI",
+    "moneda": "COP",
+    "estado_dian": "ACEPTADA",
+    "cufe": "9f2c1b7a4d3e8f6051a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081a2b3c4d5e6f708192a3b4c5d6e7f809",
+    "qr_url": "https://catalogo-vpfe.dian.gov.co/document/searchqr?documentkey=9f2c1b7a4d3e8f60...",
+    "observaciones": "Equipo entregado funcionando y probado en presencia del cliente.",
+    "garantia": "30 días en mano de obra y 90 días en repuestos por defectos de fabricación. No cubre humedad, golpes ni manipulación por terceros."
+  },
+  "resolucion_dian": {
+    "numero": "18760000001234",
+    "fecha": "2026-01-15",
+    "prefijo": "FE",
+    "rango_desde": 1,
+    "rango_hasta": 10000,
+    "vigencia_meses": 12,
+    "vigencia_hasta": "2027-01-15"
+  },
+  "emisor": {
+    "razon_social": "Servicios Prada S.A.S.",
+    "nit": "900.123.456",
+    "dv": "7",
+    "responsabilidad_tributaria": "Responsable de IVA",
+    "direccion_fiscal": "Cra 10 # 20-30 Local 5",
+    "ciudad": "Bogotá D.C., Colombia",
+    "telefono": "601 555 0101",
+    "email_rut": "facturacion@servicioprada.co",
+    "logo": "sp-logo.png"
+  },
+  "adquirente": {
+    "nombre": "Juan Pérez Gómez",
+    "tipo_documento": "C.C.",
+    "numero_documento": "1.020.304.050",
+    "telefono": "300 123 4567",
+    "email": "juan.perez@correo.com",
+    "direccion": "Calle 45 # 12-34, Bogotá D.C."
+  },
+  "taller": {
+    "marca": "Samsung",
+    "modelo": "Galaxy A54",
+    "serie": "R5CT1234ABC",
+    "diagnostico": "Pantalla con líneas verticales y táctil intermitente por golpe.",
+    "solucion": "Reemplazo de módulo display + táctil y limpieza interna."
+  },
+  "items": [
+    { "cantidad": 1, "codigo": "SRV-001", "descripcion": "Mano de obra - cambio de módulo display", "tipo": "Servicio", "valor_unitario": 50000.00, "iva_porcentaje": 19, "total": 50000.00 },
+    { "cantidad": 1, "codigo": "REP-A54-DSP", "descripcion": "Módulo display Galaxy A54 original", "tipo": "Bien", "valor_unitario": 120000.00, "iva_porcentaje": 19, "total": 120000.00 },
+    { "cantidad": 2, "codigo": "ACC-PRT-01", "descripcion": "Protector de pantalla vidrio templado (excluido de IVA)", "tipo": "Bien", "valor_unitario": 15000.00, "iva_porcentaje": 0, "total": 30000.00 }
+  ],
+  "totales": {
+    "subtotal": 200000.00,
+    "descuentos": 0.00,
+    "base_iva_0": 30000.00,
+    "base_iva_19": 170000.00,
+    "iva_19": 32300.00,
+    "impoconsumo": 0.00,
+    "total_pagar": 232300.00,
+    "total_letras": "DOSCIENTOS TREINTA Y DOS MIL TRESCIENTOS PESOS M/CTE"
+  },
+  "_nota_modelo": {
+    "origen_tipo": "ORDEN_SERVICIO | VENTA_DIRECTA | null (opcional). Si es VENTA_DIRECTA se omite el bloque 'taller' y el origen_id es p. ej. SP-V-000102.",
+    "tabla_sugerida": "factura_electronica(id, consecutivo UNIQUE, numero, resolucion_id FK, origen_tipo NULL, origen_id NULL, cliente_id FK, fecha_expedicion, fecha_vencimiento, forma_pago, medio_pago, subtotal, descuentos, base_iva_0, base_iva_19, iva_19, impoconsumo, total, cufe, estado_dian); UNIQUE(origen_tipo, origen_id) evita facturar dos veces la misma operación."
+  }
+}

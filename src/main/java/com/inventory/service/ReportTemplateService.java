@@ -54,14 +54,14 @@ public class ReportTemplateService {
     // ── Creación / Subida ─────────────────────────────────────────────────────
 
     /**
-     * Sube una plantilla nueva (JRXML o JASPER).
+     * Sube una plantilla nueva en formato JRXML.
      *
      * @param nombre        nombre descriptivo
      * @param tipo          tipo de reporte legacy (ej: FACTURA) — puede ser null si se usa tipoDocumento
      * @param modulo        módulo funcional (ej: VENTAS) — puede ser null
      * @param tipoDocumento tipo de documento (ej: FACTURA_VENTA) — puede ser null
      * @param descripcion   descripción opcional
-     * @param archivo       archivo .jrxml o .jasper
+     * @param archivo       archivo .jrxml
      * @param username      usuario que realiza la operación
      */
     @Transactional
@@ -71,12 +71,12 @@ public class ReportTemplateService {
                                              String username) throws Exception {
 
         if (archivo == null || archivo.isEmpty()) {
-            throw new IllegalArgumentException("Debe proporcionar un archivo .jrxml o .jasper");
+            throw new IllegalArgumentException("Debe proporcionar un archivo .jrxml");
         }
 
         String originalFilename = archivo.getOriginalFilename();
-        if (originalFilename == null || (!originalFilename.endsWith(".jrxml") && !originalFilename.endsWith(".jasper"))) {
-            throw new IllegalArgumentException("El archivo debe tener extensión .jrxml o .jasper");
+        if (originalFilename == null || !originalFilename.toLowerCase(java.util.Locale.ROOT).endsWith(".jrxml")) {
+            throw new IllegalArgumentException("El archivo debe tener extensión .jrxml");
         }
 
         ReportTemplate.TipoReporte tipoReporte = (tipo != null && !tipo.isBlank()) ? parseTipo(tipo) : null;
@@ -98,19 +98,11 @@ public class ReportTemplateService {
 
         byte[] content = archivo.getBytes();
 
-        if (originalFilename.endsWith(".jrxml")) {
-            // Compilar para validar el JRXML
-            jasperService.compileJrxml(content);
+        jasperService.compileJrxml(content);
 
-            String storedName = UUID.randomUUID() + "_" + sanitizeFilename(originalFilename);
-            storageService.saveFile(content, storedName);
-            template.setArchivoJrxmlNombre(storedName);
-        } else {
-            // Archivo .jasper precompilado — guardar directamente
-            String storedName = UUID.randomUUID() + "_" + sanitizeFilename(originalFilename);
-            storageService.saveFile(content, storedName);
-            template.setArchivoJasperNombre(storedName);
-        }
+        String storedName = UUID.randomUUID() + "_" + sanitizeFilename(originalFilename);
+        storageService.saveFile(content, storedName);
+        template.setArchivoJrxmlNombre(storedName);
 
         template = repository.save(template);
         log.info("Plantilla de reporte subida: {} por {}", nombre, username);
@@ -253,4 +245,3 @@ public class ReportTemplateService {
     }
 
 }
-

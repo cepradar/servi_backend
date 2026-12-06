@@ -18,6 +18,9 @@ public class SedeDto {
     private String prefijoOrdenes;
     private Integer consecutivoVentas;
     private Integer consecutivoOrdenes;
+    private Long envaseFacturacionId;
+    private String envaseFacturacionCodigo;
+    private String envaseFacturacionNombre;
     private LocalDateTime fechaCreacion;
     private LocalDateTime fechaActualizacion;
 
@@ -60,6 +63,13 @@ public class SedeDto {
 
     public Integer getConsecutivoOrdenes() { return consecutivoOrdenes; }
     public void setConsecutivoOrdenes(Integer consecutivoOrdenes) { this.consecutivoOrdenes = consecutivoOrdenes; }
+
+    public Long getEnvaseFacturacionId() { return envaseFacturacionId; }
+    public void setEnvaseFacturacionId(Long envaseFacturacionId) { this.envaseFacturacionId = envaseFacturacionId; }
+    public String getEnvaseFacturacionCodigo() { return envaseFacturacionCodigo; }
+    public void setEnvaseFacturacionCodigo(String envaseFacturacionCodigo) { this.envaseFacturacionCodigo = envaseFacturacionCodigo; }
+    public String getEnvaseFacturacionNombre() { return envaseFacturacionNombre; }
+    public void setEnvaseFacturacionNombre(String envaseFacturacionNombre) { this.envaseFacturacionNombre = envaseFacturacionNombre; }
 
     public LocalDateTime getFechaCreacion() { return fechaCreacion; }
     public void setFechaCreacion(LocalDateTime fechaCreacion) { this.fechaCreacion = fechaCreacion; }

@@ -5,10 +5,10 @@ import com.inventory.dto.VentaDetalleDto;
 import com.inventory.dto.VentaDto;
 import net.sf.jasperreports.engine.*;
 import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
-import net.sf.jasperreports.engine.export.JRPdfExporter;
+import net.sf.jasperreports.pdf.JRPdfExporter;
 import net.sf.jasperreports.export.SimpleExporterInput;
 import net.sf.jasperreports.export.SimpleOutputStreamExporterOutput;
-import net.sf.jasperreports.export.SimplePdfExporterConfiguration;
+import net.sf.jasperreports.pdf.SimplePdfExporterConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -122,9 +122,8 @@ public class JasperReportService {
         if (log.isDebugEnabled()) {
             Object diag = parameters != null ? parameters.get("DIAGNOSTICO") : null;
             Object sol = parameters != null ? parameters.get("SOLUCION") : null;
-            log.debug("Exportando PDF — parámetros: DIAGNOSTICO='{}' (len={}), SOLUCION='{}' (len={})",
-                    diag, diag != null ? diag.toString().length() : 0,
-                    sol, sol != null ? sol.toString().length() : 0);
+            log.debug("Exportando PDF — diagnóstico presente: {}, solución presente: {}",
+                    diag != null, sol != null);
         }
         JasperPrint print = JasperFillManager.fillReport(report, parameters, dataSource);
         return JasperExportManager.exportReportToPdf(print);

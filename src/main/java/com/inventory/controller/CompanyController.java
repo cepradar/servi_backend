@@ -44,7 +44,7 @@ public class CompanyController {
      * Crear nueva empresa
      */
     @PostMapping("/crear")
-    @PreAuthorize("hasAuthority('company.create')")
+    @PreAuthorize("hasAuthority('config.company.write')")
     public ResponseEntity<CompanyDto> createCompany(@RequestBody CompanyDto companyDto) {
         try {
             CompanyDto created = companyService.createCompany(companyDto);
@@ -58,7 +58,7 @@ public class CompanyController {
      * Actualizar información de la empresa
      */
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('company.update')")
+    @PreAuthorize("hasAuthority('config.company.write')")
     public ResponseEntity<CompanyDto> updateCompany(
             @PathVariable Long id,
             @RequestBody CompanyDto companyDto) {
@@ -74,7 +74,7 @@ public class CompanyController {
      * Actualizar logo de la empresa
      */
     @PostMapping("/{id}/logo")
-    @PreAuthorize("hasAuthority('company.update')")
+    @PreAuthorize("hasAuthority('config.company.write')")
     public ResponseEntity<String> updateCompanyLogo(
             @PathVariable Long id,
             @RequestParam("file") MultipartFile file) {
@@ -96,7 +96,7 @@ public class CompanyController {
      * Actualizar segundo logo de la empresa
      */
     @PostMapping("/{id}/logo2")
-    @PreAuthorize("hasAuthority('company.update')")
+    @PreAuthorize("hasAuthority('config.company.write')")
     public ResponseEntity<String> updateCompanyLogo2(
             @PathVariable Long id,
             @RequestParam("file") MultipartFile file) {

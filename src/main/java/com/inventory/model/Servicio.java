@@ -38,12 +38,14 @@ public class Servicio {
     @Column(name = "garantia_dias")
     private Integer garantiaDias = 30;
 
-    /**
-     * Categoría técnica del servicio.
-     * Valores sugeridos: DIAGNOSTICO, MANTENIMIENTO, REPARACION, INSTALACION, REVISION, OTRO
-     */
-    @Column(name = "categoria_servicio", length = 50)
-    private String categoriaServicio;
+    @Column(name = "impuesto", precision = 5, scale = 2, nullable = false)
+    private BigDecimal impuesto = BigDecimal.ZERO;
+
+    /** Categoría técnica administrable del servicio. */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "categoria_servicio_id", nullable = false,
+            foreignKey = @ForeignKey(name = "fk_servicio_categoria_servicio"))
+    private CategoriaServicio categoria;
 
     /** Tipo de electrodoméstico al que aplica este servicio (FK a categorias_electrodomestico). */
     @ManyToOne(fetch = FetchType.LAZY)
@@ -59,7 +61,6 @@ public class Servicio {
         this.codigo = codigo;
         this.nombre = nombre;
         this.precioBase = precioBase;
-        this.categoriaServicio = categoriaServicio;
     }
 
     // ── Getters / Setters ────────────────────────────────────────────────────
@@ -85,8 +86,15 @@ public class Servicio {
     public Integer getGarantiaDias() { return garantiaDias; }
     public void setGarantiaDias(Integer garantiaDias) { this.garantiaDias = garantiaDias; }
 
-    public String getCategoriaServicio() { return categoriaServicio; }
-    public void setCategoriaServicio(String categoriaServicio) { this.categoriaServicio = categoriaServicio; }
+    public BigDecimal getImpuesto() { return impuesto != null ? impuesto : BigDecimal.ZERO; }
+    public void setImpuesto(BigDecimal impuesto) { this.impuesto = impuesto; }
+
+    public CategoriaServicio getCategoria() { return categoria; }
+    public void setCategoria(CategoriaServicio categoria) { this.categoria = categoria; }
+
+    public String getCategoriaServicio() {
+        return categoria != null ? categoria.getNombre() : null;
+    }
 
     public CategoriaElectrodomestico getCategoriaElectrodomestico() { return categoriaElectrodomestico; }
     public void setCategoriaElectrodomestico(CategoriaElectrodomestico categoriaElectrodomestico) { this.categoriaElectrodomestico = categoriaElectrodomestico; }

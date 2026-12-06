@@ -5,11 +5,16 @@ import com.inventory.dto.VentaRegistroDto;
 import com.inventory.model.*;
 import com.inventory.repository.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -35,6 +40,16 @@ public class VentasServiceTest {
 
     @InjectMocks
     VentasService ventasService;
+
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void authenticateTechnician() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "tec1", null, List.of(new SimpleGrantedAuthority("ROLE_TECNICO"), new SimpleGrantedAuthority("sales.create"))));
+    }
 
     private User makeUser(String username) {
         User u = new User();
@@ -186,5 +201,89 @@ public class VentasServiceTest {
         ventasService.facturarVentaPorOrden(ordenId, "uadmin");
         assertEquals("FACTURADA", v.getEstado());
         verify(ventaRepository).save(v);
+    }
+
+    @Test
+    void filtrosDeTecnicoUsanConsultasLimitadasAlUsuario() {
+        LocalDateTime inicio = LocalDateTime.of(2026, 1, 1, 0, 0);
+        LocalDateTime fin = inicio.plusDays(1);
+        when(productRepository.findById("P1")).thenReturn(Optional.of(makeProduct("P1", 1)));
+
+        assertTrue(ventasService.obtenerVentasProductoUsuario("P1", "tecnico-1").isEmpty());
+        assertTrue(ventasService.obtenerVentasEnRangoUsuario(inicio, fin, "tecnico-1").isEmpty());
+        assertTrue(ventasService.obtenerVentasPorCompradorUsuario("cliente", "tecnico-1").isEmpty());
+        assertEquals(BigDecimal.ZERO, ventasService.obtenerTotalVentasEnRangoUsuario(inicio, fin, "tecnico-1"));
+
+        verify(ventaRepository).findVentasByProductIdAndUsername("P1", "tecnico-1");
+        verify(ventaRepository, times(2)).findVentasByFechaRangoAndUsername(inicio, fin, "tecnico-1");
+        verify(ventaRepository).findVentasByNombreCompradorAndUsername("cliente", "tecnico-1");
+        verify(ventaRepository, never()).findVentasByFechaRango(any(), any());
+    }
+
+    @Test
+    void tecnicoNoPuedePagarVentaDeOrdenAsignadaAOtro() {
+        authenticateTechnician();
+        Venta venta = new Venta();
+        venta.setId("V1");
+        venta.setEstado("ABIERTA");
+        venta.setOrdenDeServicioId("O1");
+        OrdenDeServicio orden = makeOrden("O1", false);
+        orden.setTecnicoAsignado(makeUser("tec2"));
+        when(ventaRepository.findByIdForUpdate("V1")).thenReturn(Optional.of(venta));
+        when(ordenDeServicioRepository.findById("O1")).thenReturn(Optional.of(orden));
+
+        assertThrows(AccessDeniedException.class, () -> ventasService.pagarVenta("V1"));
+        assertEquals("ABIERTA", venta.getEstado());
+        verify(ventaRepository, never()).save(any());
+    }
+
+    @Test
+    void tecnicoNoPuedePagarVentaSinOrdenDeOtroUsuario() {
+        authenticateTechnician();
+        Venta venta = new Venta();
+        venta.setEstado("ABIERTA");
+        venta.setUsuario(makeUser("tec2"));
+        when(ventaRepository.findByIdForUpdate("V1")).thenReturn(Optional.of(venta));
+
+        assertThrows(AccessDeniedException.class, () -> ventasService.pagarVenta("V1"));
+        verify(ventaRepository, never()).save(any());
+    }
+
+    @Test
+    void servicioNoPermitePagarSinAutorizacion() {
+        assertThrows(AccessDeniedException.class, () -> ventasService.pagarVenta("V1"));
+        verify(ventaRepository, never()).findByIdForUpdate(any());
+    }
+
+    @Test
+    void nequiNoPuedeConfirmarseComoPagoLocal() {
+        authenticateTechnician();
+        Venta venta = new Venta();
+        venta.setId("V1");
+        venta.setEstado("ABIERTA");
+        venta.setUsuario(makeUser("tec1"));
+        when(ventaRepository.findByIdForUpdate("V1")).thenReturn(Optional.of(venta));
+
+        assertThrows(IllegalArgumentException.class, () -> ventasService.pagarVenta("V1", "NEQUI"));
+        assertEquals("ABIERTA", venta.getEstado());
+        verify(ventaRepository, never()).save(venta);
+    }
+
+    @Test
+    void tecnicoPuedePagarVentaDeOrdenActualmenteAsignadaAunqueLaCreoOtro() {
+        authenticateTechnician();
+        Venta venta = new Venta();
+        venta.setId("V1");
+        venta.setEstado("ABIERTA");
+        venta.setUsuario(makeUser("tec2"));
+        venta.setOrdenDeServicioId("O1");
+        OrdenDeServicio orden = makeOrden("O1", false);
+        orden.setTecnicoAsignado(makeUser("tec1"));
+        when(ventaRepository.findByIdForUpdate("V1")).thenReturn(Optional.of(venta));
+        when(ordenDeServicioRepository.findById("O1")).thenReturn(Optional.of(orden));
+        when(ventaRepository.save(venta)).thenReturn(venta);
+
+        assertEquals("PAGADA", ventasService.pagarVenta("V1", "EFECTIVO").getEstado());
+        verify(ventaRepository).save(venta);
     }
 }
