@@ -200,6 +200,10 @@ public class VentasIntegrationTest {
         var directa = ventasService.registrarVenta(ventaDirecta);
         assertEquals("PAGADA", directa.getEstado());
         facturacionElectronicaService.emitirParaVentaDirecta(directa.getId());
+        byte[] documentoBase = documentoGeneradorService.generarDocumentoVenta(directa.getId());
+        PdfReader baseReader = new PdfReader(documentoBase);
+        assertTrue(new PdfTextExtractor(baseReader).getTextFromPage(1).contains("DOCUMENTO INTERNO"));
+        baseReader.close();
         byte[] pdfDirecto = documentoGeneradorService.generarFactura(directa.getId());
         entityManager.flush();
         entityManager.clear();

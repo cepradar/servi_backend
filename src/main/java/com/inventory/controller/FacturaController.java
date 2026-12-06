@@ -83,7 +83,7 @@ public class FacturaController {
             headers.setContentLength(pdf.length);
             return new ResponseEntity<>(pdf, headers, HttpStatus.OK);
         } catch (Exception e) {
-            log.error("Error al generar documento base de venta {}: {}", ventaId, e.getClass().getSimpleName());
+            log.error("Error al generar documento base de venta {}", ventaId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }

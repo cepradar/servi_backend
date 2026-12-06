@@ -8,6 +8,7 @@ import com.inventory.dto.VentaDto;
 import com.inventory.model.*;
 import com.inventory.repository.ReportTemplateRepository;
 import net.sf.jasperreports.engine.JREmptyDataSource;
+import net.sf.jasperreports.engine.JRException;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
 import org.slf4j.Logger;
@@ -101,7 +102,18 @@ public class DocumentoGeneradorService {
                 ? venta.getDetalles()
                 : Collections.emptyList();
 
-        return jasperService.exportToPdf(report, params, new JRBeanCollectionDataSource(detalles));
+        JRBeanCollectionDataSource dataSource = new JRBeanCollectionDataSource(detalles);
+        try {
+            return jasperService.exportToPdf(report, params, dataSource);
+        } catch (JRException configuredTemplateFailure) {
+            JasperReport systemReport = jasperService.getSystemTemplate("factura");
+            if (report == systemReport) {
+                throw configuredTemplateFailure;
+            }
+            log.warn("La plantilla configurada falló al generar la venta {}; se usará la plantilla del sistema: {}",
+                    ventaId, configuredTemplateFailure.getMessage());
+            return jasperService.exportToPdf(systemReport, params, new JRBeanCollectionDataSource(detalles));
+        }
     }
 
     /**
