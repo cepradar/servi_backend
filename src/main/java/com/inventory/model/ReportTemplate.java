@@ -103,6 +103,7 @@ public class ReportTemplate {
      */
     public enum TipoDocumento {
         FACTURA_VENTA("factura"),
+        FACTURA_ELECTRONICA("factura_electronica"),
         ORDEN_SERVICIO("orden_servicio"),
         ORDEN_INGRESO("orden_ingreso"),
         COTIZACION("cotizacion"),
@@ -128,6 +129,7 @@ public class ReportTemplate {
     /** Enum legacy mantenido para compatibilidad */
     public enum TipoReporte {
         FACTURA,
+        FACTURA_ELECTRONICA,
         ORDEN_SERVICIO,
         INVENTARIO,
         TECNICO,

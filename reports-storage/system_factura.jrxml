@@ -1,250 +1,165 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
-<!-- Plantilla de Factura de Venta - JasperReports 6.x -->
-<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
-              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports
-              http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
-              name="factura"
-              pageWidth="595" pageHeight="842"
-              columnWidth="535" leftMargin="30" rightMargin="30"
-              topMargin="30" bottomMargin="30"
-              uuid="a1b2c3d4-0001-0001-0001-000000000001">
-
-  <!-- ═══════════════════ Parámetros ═══════════════════ -->
-  <parameter name="EMPRESA_NOMBRE"    class="java.lang.String"><defaultValueExpression><![CDATA["Mi Empresa"]]></defaultValueExpression></parameter>
-  <parameter name="EMPRESA_NIT"       class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-  <parameter name="EMPRESA_DIRECCION" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-  <parameter name="EMPRESA_TELEFONO"  class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-  <parameter name="EMPRESA_EMAIL"     class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-  <parameter name="VENTA_ID"          class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-  <parameter name="VENTA_FECHA"       class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-  <parameter name="VENTA_TOTAL"       class="java.lang.String"><defaultValueExpression><![CDATA["$ 0.00"]]></defaultValueExpression></parameter>
-  <parameter name="VENTA_OBSERVACIONES" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-  <parameter name="CLIENTE_NOMBRE"    class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-  <parameter name="CLIENTE_DOCUMENTO" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-  <parameter name="CLIENTE_TELEFONO"  class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-  <parameter name="CLIENTE_EMAIL"     class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-  <parameter name="VENDEDOR_NOMBRE"   class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
-
-  <!-- ═══════════════════ Campos del datasource ═══════════════════ -->
-  <field name="productNombre"   class="java.lang.String"/>
-  <field name="cantidad"        class="java.lang.Integer"/>
-  <field name="precioUnitario"  class="java.math.BigDecimal"/>
-  <field name="subtotal"        class="java.math.BigDecimal"/>
-
-  <!-- ═══════════════════ Variables ═══════════════════ -->
-  <variable name="TOTAL_ACUM" class="java.math.BigDecimal" calculation="Sum" resetType="Report">
-    <variableExpression><![CDATA[$F{subtotal}]]></variableExpression>
-    <initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
-  </variable>
-  <variable name="FILA_COLOR" class="java.lang.Boolean" calculation="Count" resetType="Report">
-    <variableExpression><![CDATA[true]]></variableExpression>
-  </variable>
-
-  <!-- ═══════════════════ TITLE BAND — Encabezado empresa + cliente ═══════════════════ -->
-  <title>
-    <band height="175" splitType="Stretch">
-
-      <!-- Fondo encabezado empresa -->
-      <rectangle>
-        <reportElement x="0" y="0" width="535" height="70" backcolor="#1e3a5f" forecolor="#1e3a5f" uuid="aa587ec5-9181-4815-812e-d6d5fac2a0ae"/>
-        <graphicElement><pen lineWidth="0"/></graphicElement>
-      </rectangle>
-
-      <!-- Nombre empresa -->
-      <textField isBlankWhenNull="true">
-        <reportElement x="10" y="8" width="350" height="28" forecolor="#FFFFFF" uuid="334e3d02-50a7-4ff7-89f9-7d4f79e3ea50"/>
-        <textElement verticalAlignment="Middle"><font fontName="SansSerif" size="16" isBold="true"/></textElement>
-        <textFieldExpression><![CDATA[$P{EMPRESA_NOMBRE}]]></textFieldExpression>
-      </textField>
-
-      <!-- NIT -->
-      <textField isBlankWhenNull="true">
-        <reportElement x="10" y="36" width="250" height="14" forecolor="#b0c4de" uuid="8c8cdec7-1b77-4777-9af7-a28d615851ce"/>
-        <textElement><font fontName="SansSerif" size="8"/></textElement>
-        <textFieldExpression><![CDATA["NIT: " + $P{EMPRESA_NIT}]]></textFieldExpression>
-      </textField>
-      <!-- Tel + email -->
-      <textField isBlankWhenNull="true">
-        <reportElement x="10" y="50" width="350" height="14" forecolor="#b0c4de" uuid="a3b814ff-b2a9-4e7e-92cb-95e0ed12381a"/>
-        <textElement><font fontName="SansSerif" size="8"/></textElement>
-        <textFieldExpression><![CDATA[$P{EMPRESA_TELEFONO} + "  |  " + $P{EMPRESA_EMAIL}]]></textFieldExpression>
-      </textField>
-
-      <!-- FACTURA label (derecha) -->
-      <staticText>
-        <reportElement x="385" y="5" width="140" height="30" forecolor="#FFFFFF" uuid="8e57a5ec-8c87-45ef-b7a1-0d2492540bd9"/>
-        <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="SansSerif" size="20" isBold="true"/></textElement>
-        <text><![CDATA[FACTURA]]></text>
-      </staticText>
-      <textField isBlankWhenNull="true">
-        <reportElement x="385" y="35" width="140" height="14" forecolor="#b0c4de" uuid="9962ee57-6a14-4ede-8d55-5691f333f079"/>
-        <textElement textAlignment="Right"><font fontName="SansSerif" size="8"/></textElement>
-        <textFieldExpression><![CDATA["No. " + $P{VENTA_ID}]]></textFieldExpression>
-      </textField>
-      <textField isBlankWhenNull="true">
-        <reportElement x="385" y="49" width="140" height="14" forecolor="#b0c4de" uuid="01bd2a4b-019f-41d0-a01e-3051126ea50c"/>
-        <textElement textAlignment="Right"><font fontName="SansSerif" size="8"/></textElement>
-        <textFieldExpression><![CDATA["Fecha: " + $P{VENTA_FECHA}]]></textFieldExpression>
-      </textField>
-
-      <!-- Sección FACTURAR A + VENDEDOR -->
-      <staticText>
-        <reportElement x="0" y="80" width="100" height="14" uuid="522dd4b2-e383-4b40-9eb0-93d9a7730db3"/>
-        <textElement><font fontName="SansSerif" size="8" isBold="true"/></textElement>
-        <text><![CDATA[FACTURAR A:]]></text>
-      </staticText>
-      <textField isBlankWhenNull="true">
-        <reportElement x="0" y="94" width="260" height="14" uuid="f2039ae1-ce20-49c9-a8fe-824c77b58a18"/>
-        <textElement><font fontName="SansSerif" size="9" isBold="true"/></textElement>
-        <textFieldExpression><![CDATA[$P{CLIENTE_NOMBRE}]]></textFieldExpression>
-      </textField>
-      <textField isBlankWhenNull="true">
-        <reportElement x="0" y="108" width="260" height="12" uuid="bb51c2c7-8d6d-4b31-a33d-0a7f890e80af"/>
-        <textElement><font fontName="SansSerif" size="8"/></textElement>
-        <textFieldExpression><![CDATA["Doc: " + $P{CLIENTE_DOCUMENTO} + "  Tel: " + $P{CLIENTE_TELEFONO}]]></textFieldExpression>
-      </textField>
-      <textField isBlankWhenNull="true">
-        <reportElement x="0" y="120" width="260" height="12" uuid="1d83c051-d907-4b6d-ac54-6d5490411008"/>
-        <textElement><font fontName="SansSerif" size="8"/></textElement>
-        <textFieldExpression><![CDATA[$P{CLIENTE_EMAIL}]]></textFieldExpression>
-      </textField>
-
-      <staticText>
-        <reportElement x="300" y="80" width="80" height="14" uuid="8e636f17-6007-48db-8b96-b08f01a02e08"/>
-        <textElement><font fontName="SansSerif" size="8" isBold="true"/></textElement>
-        <text><![CDATA[VENDEDOR:]]></text>
-      </staticText>
-      <textField isBlankWhenNull="true">
-        <reportElement x="300" y="94" width="235" height="14" uuid="b7c46eb1-7021-4ffb-9f80-6e00997231a7"/>
-        <textElement><font fontName="SansSerif" size="9"/></textElement>
-        <textFieldExpression><![CDATA[$P{VENDEDOR_NOMBRE}]]></textFieldExpression>
-      </textField>
-
-      <!-- Línea divisoria -->
-      <line>
-        <reportElement x="0" y="148" width="535" height="1" forecolor="#1e3a5f" uuid="4f927ea2-c4d6-4665-9f9a-725ead028b19"/>
-        <graphicElement><pen lineWidth="1.5"/></graphicElement>
-      </line>
-    </band>
-  </title>
-
-  <!-- ═══════════════════ COLUMN HEADER ═══════════════════ -->
-  <columnHeader>
-    <band height="22">
-      <rectangle>
-        <reportElement x="0" y="0" width="535" height="22" backcolor="#1e3a5f" forecolor="#1e3a5f" uuid="bfc3ab78-f5b8-42d4-8210-8ffb029bd3a4"/>
-        <graphicElement><pen lineWidth="0"/></graphicElement>
-      </rectangle>
-      <staticText>
-        <reportElement x="5"   y="3" width="255" height="16" forecolor="#FFFFFF" uuid="9a6d1b0d-9acd-486a-92a6-9e4090276a3d"/>
-        <textElement><font fontName="SansSerif" size="8" isBold="true"/></textElement>
-        <text><![CDATA[DESCRIPCION]]></text>
-      </staticText>
-      <staticText>
-        <reportElement x="265" y="3" width="70"  height="16" forecolor="#FFFFFF" uuid="c34182eb-9f64-4393-b155-f8eba054e4c2"/>
-        <textElement textAlignment="Center"><font fontName="SansSerif" size="8" isBold="true"/></textElement>
-        <text><![CDATA[CANTIDAD]]></text>
-      </staticText>
-      <staticText>
-        <reportElement x="340" y="3" width="95"  height="16" forecolor="#FFFFFF" uuid="26433aaf-2796-4d4c-81c8-21d269cd1722"/>
-        <textElement textAlignment="Right"><font fontName="SansSerif" size="8" isBold="true"/></textElement>
-        <text><![CDATA[PRECIO UNIT.]]></text>
-      </staticText>
-      <staticText>
-        <reportElement x="440" y="3" width="90"  height="16" forecolor="#FFFFFF" uuid="c3be3d9a-ae7e-4a06-a258-ce790111d01d"/>
-        <textElement textAlignment="Right"><font fontName="SansSerif" size="8" isBold="true"/></textElement>
-        <text><![CDATA[SUBTOTAL]]></text>
-      </staticText>
-    </band>
-  </columnHeader>
-
-  <!-- ═══════════════════ DETAIL ═══════════════════ -->
-  <detail>
-    <band height="20" splitType="Stretch">
-      <!-- Filas alternadas -->
-      <rectangle>
-        <reportElement x="0" y="0" width="535" height="20" backcolor="#eef2f7" forecolor="#eef2f7" uuid="3456c967-a84f-4400-924e-483985abecb4">
-          <printWhenExpression><![CDATA[$V{REPORT_COUNT} % 2 == 0]]></printWhenExpression>
-        </reportElement>
-        <graphicElement><pen lineWidth="0"/></graphicElement>
-      </rectangle>
-
-      <textField isBlankWhenNull="true" isStretchWithOverflow="true">
-        <reportElement x="5"   y="3" width="255" height="14" uuid="32cd5008-3507-4ec1-9bba-ab6ba8828380"/>
-        <textElement><font fontName="SansSerif" size="8"/></textElement>
-        <textFieldExpression><![CDATA[$F{productNombre}]]></textFieldExpression>
-      </textField>
-      <textField isBlankWhenNull="true">
-        <reportElement x="265" y="3" width="70"  height="14" uuid="ae1b681d-45f9-4f21-b0bd-2cf61f69cf7c"/>
-        <textElement textAlignment="Center"><font fontName="SansSerif" size="8"/></textElement>
-        <textFieldExpression><![CDATA[$F{cantidad}]]></textFieldExpression>
-      </textField>
-      <textField isBlankWhenNull="true" pattern="$ #,##0.00">
-        <reportElement x="340" y="3" width="95"  height="14" uuid="ca80436c-b448-4c59-872b-c80d0af8877e"/>
-        <textElement textAlignment="Right"><font fontName="SansSerif" size="8"/></textElement>
-        <textFieldExpression><![CDATA[$F{precioUnitario}]]></textFieldExpression>
-      </textField>
-      <textField isBlankWhenNull="true" pattern="$ #,##0.00">
-        <reportElement x="440" y="3" width="90"  height="14" uuid="9fca3198-666f-4bca-a9fc-e4ab3f7538b9"/>
-        <textElement textAlignment="Right"><font fontName="SansSerif" size="8"/></textElement>
-        <textFieldExpression><![CDATA[$F{subtotal}]]></textFieldExpression>
-      </textField>
-    </band>
-  </detail>
-
-  <!-- ═══════════════════ PAGE FOOTER ═══════════════════ -->
-  <pageFooter>
-    <band height="25">
-      <line>
-        <reportElement x="0" y="0" width="535" height="1" forecolor="#cccccc" uuid="bb220360-05b6-448e-9bb1-cb589740f20f"/>
-        <graphicElement><pen lineWidth="0.5"/></graphicElement>
-      </line>
-      <textField>
-        <reportElement x="0" y="5" width="200" height="14" forecolor="#888888" uuid="f2347ba8-12db-47e1-86f5-e4a169da283e"/>
-        <textElement><font fontName="SansSerif" size="7"/></textElement>
-        <textFieldExpression><![CDATA[$P{EMPRESA_NOMBRE} + "  |  " + $P{EMPRESA_DIRECCION}]]></textFieldExpression>
-      </textField>
-      <textField>
-        <reportElement x="400" y="5" width="135" height="14" forecolor="#888888" uuid="a46e85e1-77a7-4fac-84db-14cb2992ee50"/>
-        <textElement textAlignment="Right"><font fontName="SansSerif" size="7"/></textElement>
-        <textFieldExpression><![CDATA["Pág. " + $V{PAGE_NUMBER} + " de " + $V{PAGE_COUNT}]]></textFieldExpression>
-      </textField>
-    </band>
-  </pageFooter>
-
-  <!-- ═══════════════════ SUMMARY — Totales + Observaciones ═══════════════════ -->
-  <summary>
-    <band height="90" splitType="Stretch">
-      <!-- Línea -->
-      <line>
-        <reportElement x="340" y="5" width="195" height="1" forecolor="#1e3a5f" uuid="034697f5-535b-4c05-a1e5-f4478942fbff"/>
-        <graphicElement><pen lineWidth="1.0"/></graphicElement>
-      </line>
-      <!-- Total -->
-      <staticText>
-        <reportElement x="340" y="10" width="95" height="18" uuid="ba54ee15-9554-4a04-acca-59fbd574235b"/>
-        <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="SansSerif" size="10" isBold="true"/></textElement>
-        <text><![CDATA[TOTAL:]]></text>
-      </staticText>
-      <textField isBlankWhenNull="true">
-        <reportElement x="440" y="10" width="90" height="18" uuid="848cf38a-12aa-444f-83f0-700309fd9a70"/>
-        <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="SansSerif" size="10" isBold="true"/></textElement>
-        <textFieldExpression><![CDATA[$P{VENTA_TOTAL}]]></textFieldExpression>
-      </textField>
-
-      <!-- Observaciones -->
-      <staticText>
-        <reportElement x="0" y="38" width="120" height="12" uuid="a9947368-f6cb-450d-81f0-077d93ac4903"/>
-        <textElement><font fontName="SansSerif" size="8" isBold="true"/></textElement>
-        <text><![CDATA[Observaciones:]]></text>
-      </staticText>
-      <textField isBlankWhenNull="true" isStretchWithOverflow="true">
-        <reportElement x="0" y="50" width="535" height="30" uuid="2c9c4ac5-893a-4c00-bdd5-2e05b3571b50"/>
-        <textElement><font fontName="SansSerif" size="8"/></textElement>
-        <textFieldExpression><![CDATA[$P{VENTA_OBSERVACIONES}]]></textFieldExpression>
-      </textField>
-    </band>
-  </summary>
-
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport name="factura" pageWidth="595" pageHeight="842" columnWidth="535" leftMargin="30" rightMargin="30" topMargin="30" bottomMargin="30" uuid="a1b2c3d4-0001-0001-0001-000000000001">
+    <parameter name="EMPRESA_NOMBRE" class="java.lang.String">
+        <defaultValueExpression><![CDATA["Mi Empresa"]]></defaultValueExpression>
+    </parameter>
+    <parameter name="EMPRESA_NIT" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <parameter name="EMPRESA_DIRECCION" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <parameter name="EMPRESA_TELEFONO" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <parameter name="EMPRESA_EMAIL" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <parameter name="VENTA_ID" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <parameter name="VENTA_FECHA" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <parameter name="VENTA_TOTAL" class="java.lang.String">
+        <defaultValueExpression><![CDATA["$ 0.00"]]></defaultValueExpression>
+    </parameter>
+    <parameter name="VENTA_OBSERVACIONES" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <parameter name="CLIENTE_NOMBRE" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <parameter name="CLIENTE_DOCUMENTO" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <parameter name="CLIENTE_TELEFONO" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <parameter name="CLIENTE_EMAIL" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <parameter name="VENDEDOR_NOMBRE" class="java.lang.String">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <field name="productNombre" class="java.lang.String"/>
+    <field name="cantidad" class="java.lang.Integer"/>
+    <field name="precioUnitario" class="java.math.BigDecimal"/>
+    <field name="subtotal" class="java.math.BigDecimal"/>
+    <variable name="TOTAL_ACUM" class="java.math.BigDecimal" calculation="Sum" resetType="Report">
+        <expression><![CDATA[$F{subtotal}]]></expression>
+        <initialValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></initialValueExpression>
+    </variable>
+    <variable name="FILA_COLOR" class="java.lang.Boolean" calculation="Count" resetType="Report">
+        <expression><![CDATA[true]]></expression>
+    </variable>
+    <title height="175">
+        <element kind="rectangle" x="0" y="0" width="535" height="70" forecolor="#1e3a5f" backcolor="#1e3a5f" mode="Opaque">
+            <pen lineWidth="0"/>
+        </element>
+        <element kind="textField" x="10" y="8" width="350" height="28" forecolor="#FFFFFF" vTextAlign="Middle" fontName="SansSerif" fontSize="16.0" bold="true" blankWhenNull="true">
+            <expression><![CDATA[$P{EMPRESA_NOMBRE}]]></expression>
+        </element>
+        <element kind="textField" x="10" y="36" width="250" height="14" forecolor="#b0c4de" fontName="SansSerif" fontSize="8.0" blankWhenNull="true">
+            <expression><![CDATA["NIT: " + $P{EMPRESA_NIT}]]></expression>
+        </element>
+        <element kind="textField" x="10" y="50" width="350" height="14" forecolor="#b0c4de" fontName="SansSerif" fontSize="8.0" blankWhenNull="true">
+            <expression><![CDATA[$P{EMPRESA_TELEFONO} + "  |  " + $P{EMPRESA_EMAIL}]]></expression>
+        </element>
+        <element kind="staticText" x="385" y="5" width="140" height="30" forecolor="#FFFFFF" hTextAlign="Right" vTextAlign="Middle" fontName="SansSerif" fontSize="9.0" bold="true">
+            <text><![CDATA[DOCUMENTO INTERNO]]></text>
+        </element>
+        <element kind="textField" x="385" y="35" width="140" height="14" forecolor="#b0c4de" hTextAlign="Right" fontName="SansSerif" fontSize="8.0" blankWhenNull="true">
+            <expression><![CDATA["No. " + $P{VENTA_ID}]]></expression>
+        </element>
+        <element kind="textField" x="385" y="49" width="140" height="14" forecolor="#b0c4de" hTextAlign="Right" fontName="SansSerif" fontSize="8.0" blankWhenNull="true">
+            <expression><![CDATA["Fecha: " + $P{VENTA_FECHA}]]></expression>
+        </element>
+        <element kind="staticText" x="0" y="80" width="100" height="14" fontName="SansSerif" fontSize="8.0" bold="true">
+            <text><![CDATA[FACTURAR A:]]></text>
+        </element>
+        <element kind="textField" x="0" y="94" width="260" height="14" fontName="SansSerif" fontSize="9.0" bold="true" blankWhenNull="true">
+            <expression><![CDATA[$P{CLIENTE_NOMBRE}]]></expression>
+        </element>
+        <element kind="textField" x="0" y="108" width="260" height="12" fontName="SansSerif" fontSize="8.0" blankWhenNull="true">
+            <expression><![CDATA["Doc: " + $P{CLIENTE_DOCUMENTO} + "  Tel: " + $P{CLIENTE_TELEFONO}]]></expression>
+        </element>
+        <element kind="textField" x="0" y="120" width="260" height="12" fontName="SansSerif" fontSize="8.0" blankWhenNull="true">
+            <expression><![CDATA[$P{CLIENTE_EMAIL}]]></expression>
+        </element>
+        <element kind="staticText" x="300" y="80" width="80" height="14" fontName="SansSerif" fontSize="8.0" bold="true">
+            <text><![CDATA[VENDEDOR:]]></text>
+        </element>
+        <element kind="textField" x="300" y="94" width="235" height="14" fontName="SansSerif" fontSize="9.0" blankWhenNull="true">
+            <expression><![CDATA[$P{VENDEDOR_NOMBRE}]]></expression>
+        </element>
+        <element kind="line" x="0" y="148" width="535" height="1" forecolor="#1e3a5f">
+            <pen lineWidth="1.5"/>
+        </element>
+    </title>
+    <columnHeader height="22">
+        <element kind="rectangle" x="0" y="0" width="535" height="22" forecolor="#1e3a5f" backcolor="#1e3a5f" mode="Opaque">
+            <pen lineWidth="0"/>
+        </element>
+        <element kind="staticText" x="5" y="3" width="255" height="16" forecolor="#FFFFFF" fontName="SansSerif" fontSize="8.0" bold="true">
+            <text><![CDATA[DESCRIPCION]]></text>
+        </element>
+        <element kind="staticText" x="265" y="3" width="70" height="16" forecolor="#FFFFFF" hTextAlign="Center" fontName="SansSerif" fontSize="8.0" bold="true">
+            <text><![CDATA[CANTIDAD]]></text>
+        </element>
+        <element kind="staticText" x="340" y="3" width="95" height="16" forecolor="#FFFFFF" hTextAlign="Right" fontName="SansSerif" fontSize="8.0" bold="true">
+            <text><![CDATA[PRECIO UNIT.]]></text>
+        </element>
+        <element kind="staticText" x="440" y="3" width="90" height="16" forecolor="#FFFFFF" hTextAlign="Right" fontName="SansSerif" fontSize="8.0" bold="true">
+            <text><![CDATA[SUBTOTAL]]></text>
+        </element>
+    </columnHeader>
+    <detail>
+        <band height="20" splitType="Stretch">
+            <element kind="rectangle" x="0" y="0" width="535" height="20" forecolor="#eef2f7" backcolor="#eef2f7" mode="Opaque">
+                <pen lineWidth="0"/>
+                <printWhenExpression><![CDATA[$V{REPORT_COUNT} % 2 == 0]]></printWhenExpression>
+            </element>
+            <element kind="textField" x="5" y="3" width="255" height="14" fontName="SansSerif" fontSize="8.0" blankWhenNull="true" textAdjust="StretchHeight">
+                <expression><![CDATA[$F{productNombre}]]></expression>
+            </element>
+            <element kind="textField" x="265" y="3" width="70" height="14" hTextAlign="Center" fontName="SansSerif" fontSize="8.0" blankWhenNull="true">
+                <expression><![CDATA[$F{cantidad}]]></expression>
+            </element>
+            <element kind="textField" x="340" y="3" width="95" height="14" hTextAlign="Right" fontName="SansSerif" fontSize="8.0" blankWhenNull="true" pattern="$ #,##0.00">
+                <expression><![CDATA[$F{precioUnitario}]]></expression>
+            </element>
+            <element kind="textField" x="440" y="3" width="90" height="14" hTextAlign="Right" fontName="SansSerif" fontSize="8.0" blankWhenNull="true" pattern="$ #,##0.00">
+                <expression><![CDATA[$F{subtotal}]]></expression>
+            </element>
+        </band>
+    </detail>
+    <pageFooter height="25">
+        <element kind="line" x="0" y="0" width="535" height="1" forecolor="#cccccc">
+            <pen lineWidth="0.5"/>
+        </element>
+        <element kind="textField" x="0" y="5" width="200" height="14" forecolor="#888888" fontName="SansSerif" fontSize="7.0">
+            <expression><![CDATA[$P{EMPRESA_NOMBRE} + "  |  " + $P{EMPRESA_DIRECCION}]]></expression>
+        </element>
+        <element kind="textField" x="400" y="5" width="135" height="14" forecolor="#888888" hTextAlign="Right" fontName="SansSerif" fontSize="7.0">
+            <expression><![CDATA["Pág. " + $V{PAGE_NUMBER} + " de " + $V{PAGE_COUNT}]]></expression>
+        </element>
+    </pageFooter>
+    <summary height="90">
+        <element kind="line" x="340" y="5" width="195" height="1" forecolor="#1e3a5f">
+            <pen lineWidth="1.0"/>
+        </element>
+        <element kind="staticText" x="340" y="10" width="95" height="18" hTextAlign="Right" vTextAlign="Middle" fontName="SansSerif" fontSize="10.0" bold="true">
+            <text><![CDATA[TOTAL:]]></text>
+        </element>
+        <element kind="textField" x="440" y="10" width="90" height="18" hTextAlign="Right" vTextAlign="Middle" fontName="SansSerif" fontSize="10.0" bold="true" blankWhenNull="true">
+            <expression><![CDATA[$P{VENTA_TOTAL}]]></expression>
+        </element>
+        <element kind="staticText" x="0" y="38" width="120" height="12" fontName="SansSerif" fontSize="8.0" bold="true">
+            <text><![CDATA[Observaciones:]]></text>
+        </element>
+        <element kind="textField" x="0" y="50" width="535" height="30" fontName="SansSerif" fontSize="8.0" blankWhenNull="true" textAdjust="StretchHeight">
+            <expression><![CDATA[$P{VENTA_OBSERVACIONES}]]></expression>
+        </element>
+    </summary>
 </jasperReport>

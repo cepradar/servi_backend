@@ -158,9 +158,20 @@ public class DocumentoGeneradorService {
     /** Renderiza la plantilla factura_electronica.jrxml a partir de la factura persistida y sus orígenes. */
     public byte[] generarFacturaElectronica(Factura factura) throws Exception {
         FacturacionElectronicaService.FacturaContexto ctx = facturacionService.cargarContexto(factura);
-        JasperReport report = jasperService.getSystemTemplate("factura_electronica");
+        JasperReport report = resolverPlantilla(
+            ReportTemplate.ModuloReporte.VENTAS,
+            ReportTemplate.TipoDocumento.FACTURA_ELECTRONICA);
         Map<String, Object> params = buildFacturaElectronicaParams(ctx);
-        return jasperService.exportToPdf(report, params, new JRBeanCollectionDataSource(ctx.getItems()));
+        try {
+            return jasperService.exportToPdf(report, params, new JRBeanCollectionDataSource(ctx.getItems()));
+        } catch (JRException configuredTemplateFailure) {
+            JasperReport bundledReport = jasperService.getSystemTemplate("factura_electronica");
+            if (report == bundledReport) throw configuredTemplateFailure;
+            log.warn("La plantilla configurada de factura electrónica falló; se usará la plantilla empaquetada: {}",
+                configuredTemplateFailure.getMessage());
+            return jasperService.exportToPdf(bundledReport, params,
+                new JRBeanCollectionDataSource(ctx.getItems()));
+        }
     }
 
     private Map<String, Object> buildFacturaElectronicaParams(FacturacionElectronicaService.FacturaContexto ctx) {
