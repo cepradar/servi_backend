@@ -326,7 +326,7 @@ public class OrdenDeServicioController {
         } catch (org.springframework.security.access.AccessDeniedException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Error al generar PDF para orden {}: {}", id, e.getMessage());
+            log.error("Error al generar PDF para orden {}", id, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }

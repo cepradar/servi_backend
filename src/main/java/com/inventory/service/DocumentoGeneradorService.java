@@ -132,7 +132,17 @@ public class DocumentoGeneradorService {
 
         Map<String, Object> params = buildOrdenParams(orden, empresa);
         log.debug("Generando PDF de orden {}", ordenId);
-        return jasperService.exportToPdf(report, params, new JREmptyDataSource(1));
+        try {
+            return jasperService.exportToPdf(report, params, new JREmptyDataSource(1));
+        } catch (JRException configuredTemplateFailure) {
+            JasperReport systemReport = jasperService.getSystemTemplate("orden_servicio");
+            if (report == systemReport) {
+                throw configuredTemplateFailure;
+            }
+            log.warn("La plantilla configurada falló al generar la orden {}; se usará la plantilla del sistema: {}",
+                    ordenId, configuredTemplateFailure.getMessage());
+            return jasperService.exportToPdf(systemReport, params, new JREmptyDataSource(1));
+        }
     }
 
     /**

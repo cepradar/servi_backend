@@ -247,6 +247,10 @@ public class VentasIntegrationTest {
         ordenDeServicioDetalleRepository.save(detalleSoloServicio);
         entityManager.flush();
         entityManager.clear();
+        byte[] documentoOrdenCreada = documentoGeneradorService.generarOrdenServicio("IT1-O-000002");
+        PdfReader ordenCreadaReader = new PdfReader(documentoOrdenCreada);
+        assertTrue(new PdfTextExtractor(ordenCreadaReader).getTextFromPage(1).contains("Estado: CREADA"));
+        ordenCreadaReader.close();
         ordenDeServicioService.confirmarPagoOrden("IT1-O-000002", "EFECTIVO", "tec1", false);
         ordenDeServicioService.entregarOrden("IT1-O-000002", "tec1", false);
         facturacionElectronicaService.emitirParaOrden("IT1-O-000002");
@@ -256,6 +260,10 @@ public class VentasIntegrationTest {
         assertEquals(Factura.ORIGEN_OS_PURO, facturaServicio.getTipoOrigen());
         assertEquals(new BigDecimal("55.00"), facturaServicio.getTotal());
         assertEquals(1, facturacionElectronicaService.cargarContexto(facturaServicio).getItems().size());
+        byte[] documentoOrdenFacturada = documentoGeneradorService.generarOrdenServicio("IT1-O-000002");
+        PdfReader ordenFacturadaReader = new PdfReader(documentoOrdenFacturada);
+        assertTrue(new PdfTextExtractor(ordenFacturadaReader).getTextFromPage(1).contains("CERRADA - PAGADA"));
+        ordenFacturadaReader.close();
         var tecnicoConLectura = user("tec1").authorities(
             new SimpleGrantedAuthority("ROLE_TECNICO"), new SimpleGrantedAuthority("invoices.read"));
         var otroTecnico = user("otro").authorities(
