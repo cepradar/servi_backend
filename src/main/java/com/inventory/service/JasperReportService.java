@@ -5,6 +5,8 @@ import com.inventory.dto.VentaDetalleDto;
 import com.inventory.dto.VentaDto;
 import net.sf.jasperreports.engine.*;
 import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
+import net.sf.jasperreports.engine.design.JRCompiler;
+import net.sf.jasperreports.engine.SimpleJasperReportsContext;
 import net.sf.jasperreports.pdf.JRPdfExporter;
 import net.sf.jasperreports.export.SimpleExporterInput;
 import net.sf.jasperreports.export.SimpleOutputStreamExporterOutput;
@@ -15,15 +17,24 @@ import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.File;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 /**
  * Servicio central de JasperReports.
@@ -35,7 +46,8 @@ public class JasperReportService {
     private static final Logger log = LoggerFactory.getLogger(JasperReportService.class);
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final DateTimeFormatter FMT_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-
+    private static volatile String bootClasspathSource;
+    private static volatile String bootCompilerClasspath;
     /** Caché de plantillas compiladas del sistema (classpath) */
     private final Map<String, JasperReport> systemReportCache = new ConcurrentHashMap<>();
 
@@ -54,10 +66,79 @@ public class JasperReportService {
      * @return JasperReport compilado
      */
     public JasperReport compileJrxml(byte[] jrxmlBytes) throws JRException {
+        SimpleJasperReportsContext jasperContext = new SimpleJasperReportsContext();
+        String compilerClasspath = resolveCompilerClasspath();
+        if (compilerClasspath != null) {
+            jasperContext.setProperty(JRCompiler.COMPILER_CLASSPATH, compilerClasspath);
+        }
         try (InputStream is = new ByteArrayInputStream(jrxmlBytes)) {
-            return JasperCompileManager.compileReport(is);
+            return JasperCompileManager.getInstance(jasperContext).compile(is);
         } catch (Exception e) {
             throw new JRException("Error al compilar el JRXML: " + e.getMessage(), e);
+        }
+    }
+
+    private static synchronized String resolveCompilerClasspath() {
+        String classpath = System.getProperty("java.class.path", "");
+        if (classpath.equals(bootClasspathSource)) return bootCompilerClasspath;
+
+        String[] entries = classpath.split(java.util.regex.Pattern.quote(File.pathSeparator));
+        if (entries.length != 1 || !Files.isRegularFile(Path.of(entries[0]))) return null;
+
+        try (JarFile applicationJar = new JarFile(entries[0])) {
+            boolean isSpringBootJar = applicationJar.stream()
+                    .anyMatch(entry -> entry.getName().startsWith("BOOT-INF/lib/"));
+            if (!isSpringBootJar) return null;
+
+            Path extractionDir = Path.of(System.getProperty("java.io.tmpdir"), "inventory-jasper-compiler",
+                    Path.of(entries[0]).getFileName() + "-" + Files.size(Path.of(entries[0])) + "-"
+                            + Files.getLastModifiedTime(Path.of(entries[0])).toMillis());
+            Path marker = extractionDir.resolve(".extracted");
+            Path classesDir = extractionDir.resolve("classes");
+            Path librariesDir = extractionDir.resolve("lib");
+            if (!Files.exists(marker)) {
+                Files.createDirectories(classesDir);
+                Files.createDirectories(librariesDir);
+                Enumeration<JarEntry> nestedEntries = applicationJar.entries();
+                while (nestedEntries.hasMoreElements()) {
+                    JarEntry entry = nestedEntries.nextElement();
+                    String name = entry.getName();
+                    Path destination;
+                    if (name.startsWith("BOOT-INF/classes/") && !entry.isDirectory()) {
+                        destination = classesDir.resolve(name.substring("BOOT-INF/classes/".length())).normalize();
+                    } else if (name.startsWith("BOOT-INF/lib/") && name.endsWith(".jar") && !entry.isDirectory()) {
+                        destination = librariesDir.resolve(Path.of(name).getFileName());
+                    } else {
+                        continue;
+                    }
+                    if (!destination.startsWith(extractionDir)) continue;
+                    Files.createDirectories(destination.getParent());
+                    try (InputStream nestedJarEntry = applicationJar.getInputStream(entry)) {
+                        Files.copy(nestedJarEntry, destination, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
+                Files.createFile(marker);
+            }
+
+            List<String> compilerEntries = new ArrayList<>();
+            compilerEntries.add(classesDir.toString());
+            try (var libraries = Files.list(librariesDir)) {
+                libraries.filter(path -> path.toString().endsWith(".jar"))
+                        .sorted()
+                        .map(Path::toString)
+                        .forEach(compilerEntries::add);
+            }
+            bootClasspathSource = classpath;
+            bootCompilerClasspath = String.join(File.pathSeparator, compilerEntries);
+            log.info("Configurado classpath explícito de Jasper con {} dependencias del Spring Boot JAR",
+                    compilerEntries.size() - 1);
+            return bootCompilerClasspath;
+        } catch (Exception e) {
+            log.warn("No se pudo preparar el classpath anidado para Jasper; se usará el contexto predeterminado: {}",
+                    e.getMessage());
+            bootClasspathSource = classpath;
+            bootCompilerClasspath = null;
+            return null;
         }
     }
 
@@ -76,9 +157,11 @@ public class JasperReportService {
                     throw new RuntimeException("Plantilla del sistema no encontrada en classpath: " + resourcePath);
                 }
                 log.info("Compilando plantilla del sistema: {}", resourcePath);
-                return JasperCompileManager.compileReport(is);
+                return compileJrxml(is.readAllBytes());
             } catch (JRException e) {
                 throw new RuntimeException("Error compilando plantilla " + name + ": " + e.getMessage(), e);
+            } catch (IOException e) {
+                throw new RuntimeException("Error leyendo plantilla " + name + ": " + e.getMessage(), e);
             }
         });
     }

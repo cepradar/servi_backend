@@ -7,8 +7,13 @@ import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -25,6 +30,48 @@ class JasperReportServiceTest {
             JasperReport report = service.getSystemTemplate(templateName);
             assertNotNull(report, templateName);
         }
+    }
+
+    @org.junit.jupiter.api.io.TempDir
+    Path tempDir;
+
+    @Test
+    void compilesWhenRunningFromSpringBootExecutableJar() throws Exception {
+        Path jasperJar = Path.of(JasperReport.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        Path ecjJar = Path.of(org.eclipse.jdt.internal.compiler.Compiler.class.getProtectionDomain()
+                .getCodeSource().getLocation().toURI());
+        Path executableJar = tempDir.resolve("inventory-backend.jar");
+        try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(executableJar))) {
+            addJarEntry(jar, "BOOT-INF/lib/jasperreports.jar", jasperJar);
+            addJarEntry(jar, "BOOT-INF/lib/ecj.jar", ecjJar);
+            jar.putNextEntry(new JarEntry("BOOT-INF/classes/"));
+            jar.closeEntry();
+        }
+
+        String originalClasspath = System.getProperty("java.class.path");
+        String originalCompilerClasspath = System.getProperty("net.sf.jasperreports.compiler.classpath");
+        try {
+            System.setProperty("java.class.path", executableJar.toString());
+            System.clearProperty("net.sf.jasperreports.compiler.classpath");
+            JasperReportService service = new JasperReportService(mock(ReportStorageService.class));
+            try (InputStream jrxml = getClass().getResourceAsStream("/reports/orden_servicio.jrxml")) {
+                assertNotNull(jrxml);
+                assertNotNull(service.compileJrxml(jrxml.readAllBytes()));
+            }
+        } finally {
+            System.setProperty("java.class.path", originalClasspath);
+            if (originalCompilerClasspath == null) {
+                System.clearProperty("net.sf.jasperreports.compiler.classpath");
+            } else {
+                System.setProperty("net.sf.jasperreports.compiler.classpath", originalCompilerClasspath);
+            }
+        }
+    }
+
+    private void addJarEntry(JarOutputStream targetJar, String entryName, Path sourceJar) throws Exception {
+        targetJar.putNextEntry(new JarEntry(entryName));
+        Files.copy(sourceJar, targetJar);
+        targetJar.closeEntry();
     }
 
     @Test
