@@ -151,6 +151,46 @@ public class ReportTemplateService {
     @Transactional
     public ReportTemplateDto actualizarMetadata(Long id, ReportTemplateDto dto) {
         ReportTemplate template = findOrThrow(id);
+        aplicarMetadata(template, dto);
+        return toDto(repository.save(template));
+    }
+
+    @Transactional
+    public ReportTemplateDto actualizarConArchivo(Long id, ReportTemplateDto dto,
+                                                   MultipartFile archivo) throws Exception {
+        ReportTemplate template = findOrThrow(id);
+        if (archivo == null || archivo.isEmpty()) {
+            throw new IllegalArgumentException("Selecciona un archivo JRXML para reemplazar la plantilla");
+        }
+        String originalFilename = archivo.getOriginalFilename();
+        if (originalFilename == null || !originalFilename.toLowerCase(java.util.Locale.ROOT).endsWith(".jrxml")) {
+            throw new IllegalArgumentException("El archivo debe tener extensión .jrxml");
+        }
+
+        byte[] content = archivo.getBytes();
+        jasperService.compileJrxml(content);
+
+        String storedName = UUID.randomUUID() + "_" + sanitizeFilename(originalFilename);
+        storageService.saveFile(content, storedName);
+        String oldJrxml = template.getArchivoJrxmlNombre();
+        String oldJasper = template.getArchivoJasperNombre();
+        aplicarMetadata(template, dto);
+        template.setArchivoJrxmlNombre(storedName);
+        template.setArchivoJasperNombre(null);
+        ReportTemplate updated = repository.save(template);
+
+        try {
+            if (oldJrxml != null && !oldJrxml.equals(storedName)) storageService.deleteFile(oldJrxml);
+            if (oldJasper != null) storageService.deleteFile(oldJasper);
+        } catch (IOException e) {
+            log.warn("No se pudo limpiar el archivo anterior de la plantilla {}: {}", id, e.getMessage());
+        }
+
+        log.info("Archivo JRXML actualizado para plantilla {} por {}", id, dto.getNombre());
+        return toDto(updated);
+    }
+
+    private void aplicarMetadata(ReportTemplate template, ReportTemplateDto dto) {
         if (dto.getNombre() != null && !dto.getNombre().isBlank()) {
             template.setNombre(dto.getNombre());
         }
@@ -173,7 +213,6 @@ public class ReportTemplateService {
             template.setVersion(dto.getVersion());
         }
         template.setFechaActualizacion(LocalDateTime.now());
-        return toDto(repository.save(template));
     }
 
     @Transactional

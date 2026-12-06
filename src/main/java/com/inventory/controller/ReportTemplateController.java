@@ -148,6 +148,30 @@ public class ReportTemplateController {
         }
     }
 
+    /** Actualiza metadatos y reemplaza el JRXML de una plantilla en una sola operación. */
+    @PutMapping(value = "/{id}/archivo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyAuthority('reports.update','report_template_update')")
+    public ResponseEntity<?> actualizarArchivo(
+            @PathVariable Long id,
+            @RequestParam("nombre") String nombre,
+            @RequestParam(value = "tipoReporte", required = false) String tipoReporte,
+            @RequestParam(value = "descripcion", required = false) String descripcion,
+            @RequestParam("archivo") MultipartFile archivo) {
+        ReportTemplateDto dto = new ReportTemplateDto();
+        dto.setNombre(nombre);
+        dto.setTipoReporte(tipoReporte);
+        dto.setDescripcion(descripcion);
+        try {
+            return ResponseEntity.ok(reportTemplateService.actualizarConArchivo(id, dto, archivo));
+        } catch (IllegalArgumentException | net.sf.jasperreports.engine.JRException e) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(java.util.Map.of("message", e.getReason()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
     /**
      * Activa o desactiva una plantilla.
      */
