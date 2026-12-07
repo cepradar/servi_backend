@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -25,7 +26,7 @@ import static org.mockito.Mockito.when;
 class PermisosInitializerEcommerceTest {
 
     @Test
-    void seedsEcommercePermissionAndEnablesItForClientRole() throws Exception {
+        void seedsEcommerceAndConfigurationPermissionsWithRoleDefaults() throws Exception {
         PermisosRepository permissions = mock(PermisosRepository.class);
         RolePermissionRepository rolePermissions = mock(RolePermissionRepository.class);
         RolesRepository rolesRepository = mock(RolesRepository.class);
@@ -69,5 +70,24 @@ class PermisosInitializerEcommerceTest {
 
         assertNotNull(clientEcommerce);
         assertTrue(clientEcommerce.isActive());
+
+                assertConfigPermissionIsEnabledForAdmin(catalog, assignments, "config.sedes.read", "sedes");
+                assertConfigPermissionIsEnabledForAdmin(catalog, assignments, "config.email.read", "email");
+        }
+
+        private void assertConfigPermissionIsEnabledForAdmin(Map<String, Permisos> catalog,
+                        List<RolePermission> assignments, String code, String category) {
+                Permisos permission = catalog.get(code);
+                assertNotNull(permission);
+                assertEquals("config", permission.getModuleKey());
+                assertEquals(category, permission.getCategoryKey());
+
+                RolePermission assignment = assignments.stream()
+                                .filter(item -> "ADMIN".equals(item.getRole().getName()))
+                                .filter(item -> code.equals(item.getPermission().getCode()))
+                                .findFirst()
+                                .orElse(null);
+                assertNotNull(assignment);
+                assertTrue(assignment.isActive());
     }
 }
