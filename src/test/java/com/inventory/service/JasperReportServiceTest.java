@@ -162,7 +162,7 @@ class JasperReportServiceTest {
         segundo.setSubtotal(new BigDecimal("24000.00"));
 
         byte[] pdf = service.exportToPdf(service.getSystemTemplate("orden_servicio"),
-                new java.util.HashMap<>(Map.of("EMPRESA_NOMBRE", "ServiPrada")),
+            new java.util.HashMap<>(Map.of("EMPRESA_NOMBRE", "ServiPrada", "TOTAL_COSTO", "$ 49.000,00")),
                 new JRBeanCollectionDataSource(List.of(primero, segundo)));
 
         PdfReader reader = new PdfReader(pdf);
@@ -172,6 +172,11 @@ class JasperReportServiceTest {
         assertTrue(text.contains("Equipo probado y operativo"));
         assertTrue(text.contains("Cambio de componente"));
         assertTrue(text.contains("SRV-02"));
+        assertTrue(text.contains("$ 25.000,00"));
+        assertTrue(text.contains("$ 24.000,00"));
+        assertTrue(text.contains("TOTAL DE LA ORDEN"));
+        assertTrue(!text.contains("Costo del servicio:"));
+        assertEquals(1, text.split("TOTAL DE LA ORDEN", -1).length - 1);
         reader.close();
     }
 
