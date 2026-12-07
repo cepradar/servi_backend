@@ -52,6 +52,7 @@ public class OrdenDeServicioDto {
     private LocalDateTime fechaEntrega;
     private boolean entregado;
     private List<OrdenDeServicioDetalleDto> detalles = new ArrayList<>();
+    private List<String> ventasAsociadasIds = new ArrayList<>();
 
     // Getters y Setters
     public String getId() { return id; }
@@ -181,5 +182,10 @@ public class OrdenDeServicioDto {
     public List<OrdenDeServicioDetalleDto> getDetalles() { return detalles; }
     public void setDetalles(List<OrdenDeServicioDetalleDto> detalles) {
         this.detalles = detalles != null ? detalles : new ArrayList<>();
+    }
+
+    public List<String> getVentasAsociadasIds() { return ventasAsociadasIds; }
+    public void setVentasAsociadasIds(List<String> ventasAsociadasIds) {
+        this.ventasAsociadasIds = ventasAsociadasIds != null ? ventasAsociadasIds : new ArrayList<>();
     }
 }

@@ -15,6 +15,7 @@ import com.inventory.repository.ClienteRepository;
 import com.inventory.repository.ProductRepository;
 import com.inventory.repository.OrdenDeServicioRepository;
 import com.inventory.repository.OrdenDeServicioDetalleRepository;
+import com.inventory.repository.VentaRepository;
 import com.inventory.repository.ServicioRepository;
 import com.inventory.repository.SedeRepository;
 import com.inventory.repository.EventoRepository;
@@ -82,6 +83,9 @@ public class OrdenDeServicioService {
 
     @Autowired
     private VentasService ventasService;
+
+    @Autowired
+    private VentaRepository ventaRepository;
 
     @Autowired
     private FacturacionElectronicaService facturacionElectronicaService;
@@ -337,10 +341,20 @@ public class OrdenDeServicioService {
         List<OrdenDeServicio> servicios = servicioRepository.findAll();
         // Carga todos los TipoEvento en una sola consulta para evitar el problema N+1
         Map<String, String> mapaEstados = buildMapaEstados();
-        return servicios.stream()
+        List<OrdenDeServicioDto> ordenes = servicios.stream()
                 .map(s -> convertirADto(s, mapaEstados))
                 .sorted((a, b) -> b.getFechaIngreso().compareTo(a.getFechaIngreso()))
                 .collect(Collectors.toList());
+        List<String> ordenIds = ordenes.stream().map(OrdenDeServicioDto::getId).collect(Collectors.toList());
+        if (!ordenIds.isEmpty()) {
+            Map<String, List<String>> ventasPorOrden = new HashMap<>();
+            ventaRepository.findIdsByOrdenDeServicioIdIn(ordenIds).forEach(venta ->
+                ventasPorOrden.computeIfAbsent(venta.getOrdenDeServicioId(), key -> new ArrayList<>())
+                    .add(venta.getId()));
+            ordenes.forEach(orden -> orden.setVentasAsociadasIds(
+                ventasPorOrden.getOrDefault(orden.getId(), List.of())));
+        }
+        return ordenes;
     }
 
     public OrdenDeServicioDto cambiarEstado(String id, String nuevoEstado, String usernameLogeado,
