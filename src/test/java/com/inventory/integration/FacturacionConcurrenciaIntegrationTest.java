@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @EnabledIfEnvironmentVariable(named = "BILLING_DB_INTEGRATION", matches = "true")
 @SpringBootTest
-@ActiveProfiles("local")
+@ActiveProfiles("test")
 class FacturacionConcurrenciaIntegrationTest {
 
     @Autowired FacturacionConfigService service;

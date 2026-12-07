@@ -2,6 +2,7 @@ package com.inventory.service;
 
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
+import net.sf.jasperreports.engine.data.JRMapCollectionDataSource;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.Test;
@@ -26,9 +27,50 @@ class JasperReportServiceTest {
     void compilesEveryBuiltInJrxmlTemplate() throws Exception {
         JasperReportService service = new JasperReportService(mock(ReportStorageService.class));
 
-        for (String templateName : new String[] {"factura", "factura_electronica", "orden_servicio"}) {
+        for (String templateName : new String[] {"factura", "factura_electronica", "orden_servicio", "reporte_dashboard_admin"}) {
             JasperReport report = service.getSystemTemplate(templateName);
             assertNotNull(report, templateName);
+        }
+    }
+
+    @Test
+    void generaPdfDelReporteAdministrativoConDatosDeDashboard() throws Exception {
+        JasperReportService service = new JasperReportService(mock(ReportStorageService.class));
+        Map<String, Object> parameters = new java.util.HashMap<>();
+        parameters.put("REPORT_DATE", "2026-12-06");
+        parameters.put("INVENTORY_VALUE", new BigDecimal("125000.00"));
+        parameters.put("TOTAL_PRODUCTS", 12);
+        parameters.put("SALES_THIS_MONTH", new BigDecimal("45000.00"));
+        parameters.put("SALES_LAST_MONTH", new BigDecimal("39000.00"));
+        parameters.put("PENDING_SERVICES", 4);
+        parameters.put("ACTIVE_TECHNICIANS", 2);
+        parameters.put("UNASSIGNED_SERVICES", 1);
+        parameters.put("MIN_TECHNICIAN_LOAD", 1);
+        parameters.put("MAX_TECHNICIAN_LOAD", 2);
+        List<Map<String, ?>> rows = new java.util.ArrayList<>();
+        rows.add(Map.of(
+                "category", "Reposición",
+                "item", "Filtro de agua",
+                "quantity", 2,
+                "metric", "Mínimo 5 | Faltan 3 | Vendidos 8",
+            "recommendation", "Evaluar compra según brecha y rotación."));
+
+        byte[] pdf = service.exportToPdf(service.getSystemTemplate("reporte_dashboard_admin"), parameters,
+                new JRMapCollectionDataSource(rows));
+
+        assertTrue(pdf.length > 4);
+        assertEquals("%PDF", new String(pdf, 0, 4, java.nio.charset.StandardCharsets.US_ASCII));
+        PdfReader reader = new PdfReader(pdf);
+        String text = new PdfTextExtractor(reader).getTextFromPage(1);
+        assertTrue(text.contains("Informe administrativo"));
+        assertTrue(text.contains("Filtro de agua"));
+        assertTrue(text.contains("Ventas este mes") || text.contains("VENTAS ESTE MES"));
+        reader.close();
+
+        try (InputStream jrxml = getClass().getResourceAsStream("/reports/reporte_dashboard_admin.jrxml")) {
+            assertNotNull(jrxml);
+            byte[] preview = service.generarPreview(jrxml.readAllBytes(), "INVENTARIO");
+            assertEquals("%PDF", new String(preview, 0, 4, java.nio.charset.StandardCharsets.US_ASCII));
         }
     }
 

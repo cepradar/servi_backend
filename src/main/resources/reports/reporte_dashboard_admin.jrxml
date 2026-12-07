@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport name="reporte_dashboard_admin" pageWidth="842" pageHeight="595" orientation="Landscape" columnWidth="802" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="a1b2c3d4-0003-0003-0003-000000000003">
+    <parameter name="REPORT_DATE" class="java.lang.String"><defaultValueExpression><![CDATA["Vista previa"]]></defaultValueExpression></parameter>
+    <parameter name="INVENTORY_VALUE" class="java.math.BigDecimal"><defaultValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></defaultValueExpression></parameter>
+    <parameter name="TOTAL_PRODUCTS" class="java.lang.Integer"><defaultValueExpression><![CDATA[0]]></defaultValueExpression></parameter>
+    <parameter name="SALES_THIS_MONTH" class="java.math.BigDecimal"><defaultValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></defaultValueExpression></parameter>
+    <parameter name="SALES_LAST_MONTH" class="java.math.BigDecimal"><defaultValueExpression><![CDATA[java.math.BigDecimal.ZERO]]></defaultValueExpression></parameter>
+    <parameter name="PENDING_SERVICES" class="java.lang.Integer"><defaultValueExpression><![CDATA[0]]></defaultValueExpression></parameter>
+    <parameter name="ACTIVE_TECHNICIANS" class="java.lang.Integer"><defaultValueExpression><![CDATA[0]]></defaultValueExpression></parameter>
+    <parameter name="UNASSIGNED_SERVICES" class="java.lang.Integer"><defaultValueExpression><![CDATA[0]]></defaultValueExpression></parameter>
+    <parameter name="MIN_TECHNICIAN_LOAD" class="java.lang.Integer"><defaultValueExpression><![CDATA[0]]></defaultValueExpression></parameter>
+    <parameter name="MAX_TECHNICIAN_LOAD" class="java.lang.Integer"><defaultValueExpression><![CDATA[0]]></defaultValueExpression></parameter>
+    <field name="category" class="java.lang.String"/>
+    <field name="item" class="java.lang.String"/>
+    <field name="quantity" class="java.lang.Integer"/>
+    <field name="metric" class="java.lang.String"/>
+    <field name="recommendation" class="java.lang.String"/>
+    <title height="132">
+        <element kind="staticText" x="0" y="0" width="500" height="30" forecolor="#17324D" fontName="SansSerif" fontSize="20.0" bold="true"><text><![CDATA[Informe administrativo]]></text></element>
+        <element kind="textField" x="620" y="5" width="182" height="20" hTextAlign="Right" fontName="SansSerif" fontSize="10.0"><expression><![CDATA["Corte: " + $P{REPORT_DATE}]]></expression></element>
+        <element kind="staticText" x="0" y="34" width="802" height="18" forecolor="#526579" fontName="SansSerif" fontSize="10.0"><text><![CDATA[Resumen de inventario, ventas y asignación operativa. Las recomendaciones son señales para revisión, no órdenes automáticas de compra o asignación.]]></text></element>
+        <element kind="staticText" x="0" y="64" width="90" height="16" forecolor="#526579" fontName="SansSerif" fontSize="9.0" bold="true"><text><![CDATA[INVENTARIO]]></text></element>
+        <element kind="textField" x="0" y="82" width="180" height="22" forecolor="#17324D" fontName="SansSerif" fontSize="13.0" bold="true" pattern="$ #,##0.00"><expression><![CDATA[$P{INVENTORY_VALUE}]]></expression></element>
+        <element kind="textField" x="190" y="64" width="130" height="16" forecolor="#526579" fontName="SansSerif" fontSize="9.0" bold="true"><expression><![CDATA["PRODUCTOS: " + $P{TOTAL_PRODUCTS}]]></expression></element>
+        <element kind="staticText" x="350" y="64" width="120" height="16" forecolor="#526579" fontName="SansSerif" fontSize="9.0" bold="true"><text><![CDATA[VENTAS ESTE MES]]></text></element>
+        <element kind="textField" x="350" y="82" width="150" height="22" forecolor="#17324D" fontName="SansSerif" fontSize="13.0" bold="true" pattern="$ #,##0.00"><expression><![CDATA[$P{SALES_THIS_MONTH}]]></expression></element>
+        <element kind="staticText" x="510" y="64" width="130" height="16" forecolor="#526579" fontName="SansSerif" fontSize="9.0" bold="true"><text><![CDATA[VENTAS MES ANTERIOR]]></text></element>
+        <element kind="textField" x="510" y="82" width="140" height="22" forecolor="#17324D" fontName="SansSerif" fontSize="13.0" bold="true" pattern="$ #,##0.00"><expression><![CDATA[$P{SALES_LAST_MONTH}]]></expression></element>
+        <element kind="staticText" x="660" y="64" width="142" height="16" forecolor="#526579" fontName="SansSerif" fontSize="9.0" bold="true"><text><![CDATA[SERVICIOS ABIERTOS]]></text></element>
+        <element kind="textField" x="660" y="82" width="142" height="22" forecolor="#17324D" fontName="SansSerif" fontSize="13.0" bold="true"><expression><![CDATA[$P{PENDING_SERVICES}]]></expression></element>
+        <element kind="textField" x="0" y="108" width="802" height="16" forecolor="#526579" fontName="SansSerif" fontSize="8.0"><expression><![CDATA["Técnicos activos: " + $P{ACTIVE_TECHNICIANS} + " | Órdenes sin asignar: " + $P{UNASSIGNED_SERVICES} + " | Carga mínima-máxima: " + $P{MIN_TECHNICIAN_LOAD} + "-" + $P{MAX_TECHNICIAN_LOAD}]]></expression></element>
+    </title>
+    <columnHeader height="27">
+        <element kind="rectangle" x="0" y="0" width="802" height="27" forecolor="#17324D" backcolor="#17324D" mode="Opaque"><pen lineWidth="0"/></element>
+        <element kind="staticText" x="8" y="5" width="94" height="17" forecolor="#FFFFFF" fontName="SansSerif" fontSize="9.0" bold="true"><text><![CDATA[ÁREA]]></text></element>
+        <element kind="staticText" x="106" y="5" width="180" height="17" forecolor="#FFFFFF" fontName="SansSerif" fontSize="9.0" bold="true"><text><![CDATA[PRODUCTO / TÉCNICO]]></text></element>
+        <element kind="staticText" x="292" y="5" width="65" height="17" forecolor="#FFFFFF" fontName="SansSerif" fontSize="9.0" bold="true"><text><![CDATA[CANTIDAD]]></text></element>
+        <element kind="staticText" x="362" y="5" width="188" height="17" forecolor="#FFFFFF" fontName="SansSerif" fontSize="9.0" bold="true"><text><![CDATA[INDICADOR]]></text></element>
+        <element kind="staticText" x="557" y="5" width="237" height="17" forecolor="#FFFFFF" fontName="SansSerif" fontSize="9.0" bold="true"><text><![CDATA[LECTURA PARA DECISIÓN]]></text></element>
+    </columnHeader>
+    <detail>
+        <band height="30">
+            <element kind="rectangle" x="0" y="0" width="802" height="30" forecolor="#F3F6F8" backcolor="#F3F6F8" mode="Opaque"><pen lineWidth="0"/></element>
+            <element kind="textField" x="8" y="5" width="94" height="20" fontName="SansSerif" fontSize="8.0" textAdjust="StretchHeight"><expression><![CDATA[$F{category}]]></expression></element>
+            <element kind="textField" x="106" y="5" width="180" height="20" fontName="SansSerif" fontSize="8.0" bold="true" textAdjust="StretchHeight"><expression><![CDATA[$F{item}]]></expression></element>
+            <element kind="textField" x="292" y="5" width="65" height="20" fontName="SansSerif" fontSize="8.0"><expression><![CDATA[$F{quantity}]]></expression></element>
+            <element kind="textField" x="362" y="5" width="188" height="20" fontName="SansSerif" fontSize="8.0" textAdjust="StretchHeight"><expression><![CDATA[$F{metric}]]></expression></element>
+            <element kind="textField" x="557" y="5" width="237" height="20" fontName="SansSerif" fontSize="8.0" textAdjust="StretchHeight"><expression><![CDATA[$F{recommendation}]]></expression></element>
+        </band>
+    </detail>
+    <summary height="42">
+        <element kind="staticText" x="0" y="12" width="802" height="24" forecolor="#526579" fontName="SansSerif" fontSize="9.0"><text><![CDATA[Compras: contraste mínimos y rotación antes de definir cantidades. Asignaciones: revise carga abierta, tareas sin responsable, complejidad y disponibilidad del equipo.]]></text></element>
+    </summary>
+</jasperReport>

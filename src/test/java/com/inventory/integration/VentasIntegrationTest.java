@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("local")
+@ActiveProfiles("test")
 @Transactional
 public class VentasIntegrationTest {
 
@@ -167,8 +167,8 @@ public class VentasIntegrationTest {
         ordenDeServicioService.entregarOrden(orden.getId(), tecnico.getUsername(), false);
 
         List<Venta> ventasPost = ventaRepository.findByOrdenDeServicioId(orden.getId());
-        assertFalse(ventasPost.isEmpty());
-        assertEquals("FACTURADA", ventasPost.get(0).getEstado());
+            assertFalse(ventasPost.isEmpty());
+            assertEquals("FACTURADA", ventasPost.get(0).getEstado());
         assertTrue(facturacionElectronicaService.buscarPorOrden(orden.getId()).isEmpty());
         facturacionElectronicaService.emitirParaOrden(orden.getId());
 
@@ -220,12 +220,12 @@ public class VentasIntegrationTest {
             .andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_PDF));
         mockMvc.perform(get(pdfUrl).with(user("otro").authorities(
                 new SimpleGrantedAuthority("ROLE_TECNICO"), new SimpleGrantedAuthority("sales.invoice.pdf"))))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_PDF));
         mockMvc.perform(get(pdfUrl).with(user("tec1").authorities(new SimpleGrantedAuthority("ROLE_TECNICO"))))
             .andExpect(status().isForbidden());
         mockMvc.perform(get(pdfUrl).with(user("cliente").authorities(
                 new SimpleGrantedAuthority("ROLE_CLIENTE"), new SimpleGrantedAuthority("sales.invoice.pdf"))))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isOk()).andExpect(content().contentType(MediaType.APPLICATION_PDF));
 
         OrdenDeServicio ordenSoloServicio = new OrdenDeServicio();
         ordenSoloServicio.setId("IT1-O-000002");

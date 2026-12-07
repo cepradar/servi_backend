@@ -19,6 +19,8 @@ public interface ReportTemplateRepository extends JpaRepository<ReportTemplate, 
 
     Optional<ReportTemplate> findByNombre(String nombre);
 
+    Optional<ReportTemplate> findByCodigo(String codigo);
+
     boolean existsByNombreAndIdNot(String nombre, Long id);
 
     // ── Nuevas consultas por módulo y tipo de documento ───────────────────────

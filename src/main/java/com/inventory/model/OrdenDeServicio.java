@@ -80,6 +80,9 @@ public class OrdenDeServicio {
     
     @Column(name = "vencimiento_garantia")
     private LocalDate vencimientoGarantia;
+
+    @Column(name = "notificacion_garantia", nullable = false, columnDefinition = "boolean default false")
+    private boolean notificacionGarantia;
     
     @ManyToOne
     @JoinColumn(name = "usuario_username", nullable = false)
@@ -305,6 +308,14 @@ public class OrdenDeServicio {
     
     public void setVencimientoGarantia(LocalDate vencimientoGarantia) {
         this.vencimientoGarantia = vencimientoGarantia;
+    }
+
+    public boolean isNotificacionGarantia() {
+        return notificacionGarantia;
+    }
+
+    public void setNotificacionGarantia(boolean notificacionGarantia) {
+        this.notificacionGarantia = notificacionGarantia;
     }
     
     public User getUsuario() {

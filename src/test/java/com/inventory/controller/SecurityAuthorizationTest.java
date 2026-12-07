@@ -39,21 +39,25 @@ class SecurityAuthorizationTest {
     }
 
     @Test
-    void facturasSoloPermiteRolesAdministradorYTecnico() {
-        PreAuthorize authorization = FacturaController.class.getAnnotation(PreAuthorize.class);
-
-        assertNotNull(authorization);
-        assertEquals("hasAnyRole('ADMIN', 'TECNICO')", authorization.value());
-    }
-
-    @Test
     void generarDocumentoDeVentaRequierePermisoExistente() throws NoSuchMethodException {
-        PreAuthorize authorization = FacturaController.class
-                .getMethod("generarFactura", String.class, org.springframework.security.core.Authentication.class)
+        PreAuthorize facturaPdf = FacturaController.class
+                .getMethod("generarFactura", String.class)
                 .getAnnotation(PreAuthorize.class);
+        PreAuthorize reciboPdf = FacturaController.class
+            .getMethod("generarDocumentoBaseVenta", String.class)
+            .getAnnotation(PreAuthorize.class);
+        PreAuthorize envioCorreo = FacturaController.class
+            .getMethod("enviarDocumentoBaseVenta", String.class, java.util.Map.class,
+                org.springframework.security.core.Authentication.class)
+            .getAnnotation(PreAuthorize.class);
 
-        assertNotNull(authorization);
-        assertEquals("hasAuthority('sales.invoice.pdf') and hasAnyRole('ADMIN', 'TECNICO')", authorization.value());
+        assertNotNull(facturaPdf);
+        assertNotNull(reciboPdf);
+        assertNotNull(envioCorreo);
+        assertEquals("hasAuthority('sales.invoice.pdf')", facturaPdf.value());
+        assertEquals("hasAuthority('sales.invoice.pdf')", reciboPdf.value());
+        assertEquals("hasAuthority('sales.invoice.pdf') and hasAnyRole('ADMIN', 'TECNICO')",
+            envioCorreo.value());
     }
 
     @Test
@@ -109,6 +113,23 @@ class SecurityAuthorizationTest {
         assertEquals("hasAuthority('orders.assign_tech') and hasRole('ADMIN')", authorization.value());
     }
 
+        @Test
+        void pdfDeOrdenRequiereSuPermisoEspecifico() throws NoSuchMethodException {
+        PreAuthorize descargar = OrdenDeServicioController.class
+            .getMethod("descargarPdf", String.class,
+                org.springframework.security.core.Authentication.class)
+            .getAnnotation(PreAuthorize.class);
+        PreAuthorize enviar = OrdenDeServicioController.class
+            .getMethod("enviarPdfOrden", String.class, java.util.Map.class,
+                org.springframework.security.core.Authentication.class)
+            .getAnnotation(PreAuthorize.class);
+
+        assertNotNull(descargar);
+        assertNotNull(enviar);
+        assertEquals("hasAuthority('orders.pdf')", descargar.value());
+        assertEquals("hasAuthority('orders.pdf')", enviar.value());
+        }
+
     @Test
     void clientCannotReadAnotherUsersProfilePicture() {
         UsuarioService userService = mock(UsuarioService.class);
@@ -122,29 +143,31 @@ class SecurityAuthorizationTest {
     }
 
     @Test
-    void tecnicoNoPuedeDescargarLaVentaDeOtroTecnico() throws Exception {
+    void tecnicoPuedeImprimirVentaVisibleAsociadaAOtroUsuario() throws Exception {
         DocumentoGeneradorService generator = mock(DocumentoGeneradorService.class);
         VentasService salesService = mock(VentasService.class);
-        FacturaController controller = new FacturaController(generator, salesService);
-        VentaDto venta = new VentaDto();
-        venta.setUsuarioUsername("tecnico-2");
-        when(salesService.obtenerVentaPorId("venta-1")).thenReturn(venta);
+        FacturaController controller = new FacturaController(generator, salesService,
+            mock(com.inventory.service.EmailDeliveryService.class));
+        byte[] pdf = {1, 2, 3};
+        when(generator.generarDocumentoVenta("venta-1")).thenReturn(pdf);
 
-        var response = controller.generarFactura("venta-1", authentication("tecnico-1", "TECNICO"));
+        var response = controller.generarDocumentoBaseVenta("venta-1");
 
-        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
-        verify(generator, never()).generarFactura("venta-1");
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertArrayEquals(pdf, (byte[]) response.getBody());
+        verify(salesService, never()).obtenerVentaPorId("venta-1");
     }
 
     @Test
     void administradorPuedeDescargarCualquierVenta() throws Exception {
         DocumentoGeneradorService generator = mock(DocumentoGeneradorService.class);
         VentasService salesService = mock(VentasService.class);
-        FacturaController controller = new FacturaController(generator, salesService);
+        FacturaController controller = new FacturaController(generator, salesService,
+            mock(com.inventory.service.EmailDeliveryService.class));
         byte[] pdf = {1, 2, 3};
         when(generator.generarFactura("venta-1")).thenReturn(pdf);
 
-        var response = controller.generarFactura("venta-1", authentication("admin", "ADMIN"));
+        var response = controller.generarFactura("venta-1");
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertArrayEquals(pdf, (byte[]) response.getBody());

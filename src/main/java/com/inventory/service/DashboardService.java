@@ -10,6 +10,7 @@ import com.inventory.repository.ProductRepository;
 import com.inventory.repository.VentaDetalleRepository;
 import com.inventory.repository.VentaRepository;
 import com.inventory.repository.ServicioRepository;
+import com.inventory.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,7 @@ public class DashboardService {
     @Autowired private OrdenDeServicioRepository ordenDeServicioRepository;
     @Autowired private ServicioRepository servicioRepository;
     @Autowired private DashboardConfigRepository dashboardConfigRepository;
+    @Autowired private UserRepository userRepository;
 
     public Map<String, Object> getDashboardForRole(String role, String username) {
         if (role == null) role = "USER";
@@ -137,6 +139,39 @@ public class DashboardService {
 
         return admin;
     }
+
+        public Map<String, Object> getAdminDashboardReportData() {
+        Map<String, Object> reportData = buildAdminDashboard();
+        List<com.inventory.model.OrdenDeServicio> pendingOrders = ordenDeServicioRepository.findServiciosPendientes();
+        List<com.inventory.model.User> technicians = userRepository.findActiveByRoleNames(List.of("TECNICO", "TECH"));
+        Map<String, Long> assignmentsByUsername = pendingOrders.stream()
+            .filter(order -> order.getTecnicoAsignado() != null)
+            .collect(Collectors.groupingBy(order -> order.getTecnicoAsignado().getUsername(), Collectors.counting()));
+
+        List<Map<String, Object>> technicianWorkloads = technicians.stream()
+            .map(technician -> {
+                Map<String, Object> workload = new HashMap<>();
+                workload.put("username", technician.getUsername());
+                workload.put("name", ((technician.getFirstName() != null ? technician.getFirstName() : "") + " "
+                    + (technician.getLastName() != null ? technician.getLastName() : "")).trim());
+                workload.put("pendingServices", assignmentsByUsername.getOrDefault(technician.getUsername(), 0L));
+                return workload;
+            })
+            .sorted(Comparator.comparingLong(item -> ((Number) item.get("pendingServices")).longValue()))
+            .collect(Collectors.toList());
+        int minimumLoad = technicianWorkloads.stream()
+            .mapToInt(item -> ((Number) item.get("pendingServices")).intValue()).min().orElse(0);
+        int maximumLoad = technicianWorkloads.stream()
+            .mapToInt(item -> ((Number) item.get("pendingServices")).intValue()).max().orElse(0);
+        long unassignedServices = pendingOrders.stream().filter(order -> order.getTecnicoAsignado() == null).count();
+
+        reportData.put("technicianWorkloads", technicianWorkloads);
+        reportData.put("activeTechnicians", technicians.size());
+        reportData.put("unassignedServices", unassignedServices);
+        reportData.put("minTechnicianLoad", minimumLoad);
+        reportData.put("maxTechnicianLoad", maximumLoad);
+        return reportData;
+        }
 
     private Map<String,Object> toTechServiceMap(com.inventory.model.OrdenDeServicio s) {
         Map<String,Object> m = new HashMap<>();

@@ -60,7 +60,41 @@ public class ReportesInicializador {
                     "system_orden_servicio.jrxml",
                     "Plantilla oficial del sistema para la generación de órdenes de servicio"
             );
+            initEditableTemplate(repository, storageService, jasperService);
         };
+    }
+
+    private void initEditableTemplate(ReportTemplateRepository repository,
+                                      ReportStorageService storageService,
+                                      JasperReportService jasperService) {
+        byte[] content = loadFromClasspath("reports/reporte_dashboard_admin.jrxml");
+        if (content == null) {
+            log.error("No se encontró la plantilla de reporte administrativo");
+            return;
+        }
+        try {
+            jasperService.compileJrxml(content);
+            Optional<ReportTemplate> existing = repository.findByCodigo("ADMIN_DASHBOARD");
+            if (existing.isPresent()) return;
+
+            String filename = "reporte_dashboard_admin.jrxml";
+            storageService.saveFile(content, filename);
+            ReportTemplate template = new ReportTemplate();
+            template.setNombre("Reporte administrativo - Dashboard");
+            template.setCodigo("ADMIN_DASHBOARD");
+            template.setTipoReporte(ReportTemplate.TipoReporte.INVENTARIO);
+            template.setModulo(ReportTemplate.ModuloReporte.REPORTES);
+            template.setTipoDocumento(ReportTemplate.TipoDocumento.GENERICO);
+            template.setDescripcion("Indicadores de inventario, ventas y distribución de servicios para decisiones operativas.");
+            template.setArchivoJrxmlNombre(filename);
+            template.setActivo(true);
+            template.setEsSistema(false);
+            template.setCreadoPor("sistema");
+            template.setFechaActualizacion(LocalDateTime.now());
+            repository.save(template);
+        } catch (Exception e) {
+            log.error("No se pudo inicializar la plantilla del reporte administrativo: {}", e.getMessage(), e);
+        }
     }
 
     private void initSystemTemplate(

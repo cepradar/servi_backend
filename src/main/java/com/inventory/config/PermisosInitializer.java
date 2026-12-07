@@ -154,7 +154,10 @@ public class PermisosInitializer implements CommandLineRunner {
             // config — facturación (activación, prefijo y consecutivo)
             new String[] { "config.billing.read", "Ver configuración de facturación", "config", "billing", "read" },
             new String[] { "config.billing.write", "Editar configuración de facturación", "config", "billing",
-                    "write" });
+                    "write" },
+            // config — correo masivo
+            new String[] { "config.email.read", "Ver configuración de correo", "config", "email", "read" },
+            new String[] { "config.email.write", "Gestionar correo y tareas", "config", "email", "write" });
 
     /** Permisos asignados por defecto a cada rol */
     private static final Map<String, List<String>> ROLE_DEFAULTS = Map.of(

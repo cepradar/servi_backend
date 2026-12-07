@@ -2,12 +2,14 @@ package com.inventory.inventory_management;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * Suite de tests de integración simplificada para validar endpoints principales.
  * Cubre: Autenticación, Clientes, Servicios, Órdenes, Ventas, Productos.
  */
 @SpringBootTest
+@ActiveProfiles("test")
 class EndpointIntegrationTest {
 
 	/**

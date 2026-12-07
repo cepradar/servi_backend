@@ -3,6 +3,7 @@ package com.inventory.controller;
 import com.inventory.dto.OrdenDeServicioDto;
 import com.inventory.service.CierreFacturacionService;
 import com.inventory.service.DocumentoGeneradorService;
+import com.inventory.service.EmailDeliveryService;
 import com.inventory.service.OrdenDeServicioService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +35,9 @@ public class OrdenDeServicioController {
 
     @Autowired
     private CierreFacturacionService cierreFacturacionService;
+
+    @Autowired
+    private EmailDeliveryService emailDeliveryService;
 
     @PostMapping("/registrar")
     @PreAuthorize("hasAuthority('orders.create')")
@@ -300,7 +304,7 @@ public class OrdenDeServicioController {
      * ADMIN puede descargar cualquier orden; TECNICO solo las asignadas a él.
      */
     @GetMapping("/{id}/pdf")
-    @PreAuthorize("hasAnyAuthority('orders.pdf','orders.read')")
+    @PreAuthorize("hasAuthority('orders.pdf')")
     public ResponseEntity<byte[]> descargarPdf(@PathVariable String id, Authentication auth) {
         try {
             // El creador necesita imprimir el comprobante antes de que exista una asignación técnica.
@@ -328,6 +332,33 @@ public class OrdenDeServicioController {
         } catch (Exception e) {
             log.error("Error al generar PDF para orden {}", id, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @PostMapping("/{id}/enviar-correo")
+    @PreAuthorize("hasAuthority('orders.pdf')")
+    public ResponseEntity<?> enviarPdfOrden(@PathVariable String id,
+                                             @RequestBody(required = false) Map<String, String> body,
+                                             Authentication auth) {
+        try {
+            OrdenDeServicioDto order = service.obtenerServicioPorId(id);
+            if (!isAdmin(auth)
+                    && !Objects.equals(auth.getName(), order.getUsuarioUsername())
+                    && !Objects.equals(auth.getName(), order.getTecnicoAsignadoUsername())) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Solo el creador o técnico asignado puede enviar esta orden");
+            }
+            String destination = body == null || body.get("email") == null || body.get("email").isBlank()
+                    ? order.getClienteEmail() : body.get("email");
+            byte[] pdf = documentoGeneradorService.generarOrdenServicio(id);
+            String sentTo = emailDeliveryService.enviarAdjunto(destination, "Orden de servicio " + id,
+                    "Adjuntamos el documento de su orden de servicio " + id + ".", "orden-servicio-" + id + ".pdf", pdf);
+            return ResponseEntity.ok(Map.of("message", "Orden enviada a " + sentTo));
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            throw e;
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage() == null
+                    ? "No se pudo enviar el documento de la orden" : e.getMessage()));
         }
     }
 
@@ -364,6 +395,29 @@ public class OrdenDeServicioController {
         } catch (Exception e) {
             log.error("Error al generar PDF de entrega para orden {}: {}", id, e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    @PostMapping("/{id}/pdf-entrega/enviar-correo")
+    @PreAuthorize("hasAuthority('orders.update')")
+    public ResponseEntity<?> enviarPdfEntrega(@PathVariable String id,
+                                               @RequestBody(required = false) Map<String, String> body,
+                                               Authentication auth) {
+        try {
+            OrdenDeServicioDto order = service.obtenerServicioPorId(id);
+            if (!isAdmin(auth)) service.validarAccesoOrden(id, auth.getName());
+            String destination = body == null || body.get("email") == null || body.get("email").isBlank()
+                    ? order.getClienteEmail() : body.get("email");
+            byte[] pdf = documentoGeneradorService.generarPdfEntrega(id);
+            String sentTo = emailDeliveryService.enviarAdjunto(destination, "Documento de entrega " + id,
+                    "Adjuntamos el documento generado para la entrega de su orden " + id + ".",
+                    "entrega-" + id + ".pdf", pdf);
+            return ResponseEntity.ok(Map.of("message", "Documento de entrega enviado a " + sentTo));
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            throw e;
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage() == null
+                    ? "No se pudo enviar el documento de entrega" : e.getMessage()));
         }
     }
 }

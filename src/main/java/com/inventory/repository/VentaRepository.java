@@ -21,6 +21,10 @@ public interface VentaRepository extends JpaRepository<Venta, String> {
         List<Venta> findByCliente_IdAndUsuario_UsernameAndCheckoutKeyIsNotNullOrderByFechaDesc(
             Long clienteId, String username);
 
+        List<Venta> findBySedeCodigoSedeAndFechaBetweenAndActivoTrue(String codigoSede,
+                                                                      LocalDateTime fechaInicio,
+                                                                      LocalDateTime fechaFin);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT v FROM Venta v WHERE v.id = :id")
     java.util.Optional<Venta> findByIdForUpdate(@Param("id") String id);

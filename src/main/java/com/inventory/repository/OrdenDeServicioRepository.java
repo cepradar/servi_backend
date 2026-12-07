@@ -44,6 +44,10 @@ public interface OrdenDeServicioRepository extends JpaRepository<OrdenDeServicio
     
     @Query("SELECT s FROM OrdenDeServicio s WHERE s.fechaIngreso >= :fechaInicio AND s.fechaIngreso <= :fechaFin ORDER BY s.fechaIngreso DESC")
     List<OrdenDeServicio> findByFechaIngresoRango(java.time.LocalDateTime fechaInicio, java.time.LocalDateTime fechaFin);
+
+       List<OrdenDeServicio> findBySedeCodigoSedeAndFechaIngresoBetween(String codigoSede,
+                                                                                                                         java.time.LocalDateTime fechaInicio,
+                                                                                                                         java.time.LocalDateTime fechaFin);
     
     @Query("SELECT s FROM OrdenDeServicio s WHERE s.entregado = false AND s.estado.id != 'SOCAN' ORDER BY s.fechaIngreso ASC")
     List<OrdenDeServicio> findServiciosPendientes();

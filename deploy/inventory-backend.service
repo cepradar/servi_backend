@@ -8,7 +8,7 @@ Type=simple
 User=inventory
 Group=inventory
 WorkingDirectory=/opt/inventory-backend
-EnvironmentFile=/opt/inventory-backend/.env
+EnvironmentFile=/opt/inventory-backend/.env.production
 ExecStart=/usr/bin/java -Xms256m -Xmx512m -Djava.security.egd=file:/dev/./urandom -jar /opt/inventory-backend/app.jar
 SuccessExitStatus=143
 Restart=on-failure

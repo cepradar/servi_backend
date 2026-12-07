@@ -18,6 +18,10 @@ public interface UsuarioSedeRepository extends JpaRepository<UsuarioSede, Long> 
 
     List<UsuarioSede> findBySede(Sede sede);
 
+    @Query("SELECT us FROM UsuarioSede us WHERE us.sede.codigoSede = :codigoSede " +
+           "AND us.activo = TRUE AND us.usuario.activo = TRUE AND us.sede.activo = TRUE")
+    List<UsuarioSede> findActivasByCodigoSede(@Param("codigoSede") String codigoSede);
+
     Optional<UsuarioSede> findByUsuarioAndSede(User usuario, Sede sede);
 
     @Query("SELECT us FROM UsuarioSede us WHERE UPPER(us.usuario.username) = UPPER(:username) AND us.activo = TRUE")

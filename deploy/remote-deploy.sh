@@ -212,10 +212,10 @@ esac
 phase="runtime-config"
 log "Cargando configuración de runtime para validaciones posteriores."
 
-if [ -f "$DEPLOY_PATH/.env" ]; then
+if [ -f "$DEPLOY_PATH/.env.production" ]; then
   set -a
   # shellcheck disable=SC1090
-  . "$DEPLOY_PATH/.env"
+  . "$DEPLOY_PATH/.env.production"
   set +a
 fi
 

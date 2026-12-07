@@ -39,28 +39,28 @@ Provee autenticación JWT, control de acceso basado en roles (RBAC), gestión de
 git clone https://github.com/TU_USUARIO/inventory-backend.git
 cd inventory-backend
 
-# 2. Copiar el archivo de ejemplo y ajustar credenciales
-cp .env.example .env
-# Editar .env con tu editor preferido
+# 2. Revisar la configuración de pruebas
+# .env.test usa una base SERVI_TEST aislada
 
 # 3. Arrancar en desarrollo
-./mvnw spring-boot:run          # Linux/macOS
-mvnw.cmd spring-boot:run        # Windows
+SPRING_PROFILES_ACTIVE=test ./mvnw spring-boot:run  # Linux/macOS
+$env:SPRING_PROFILES_ACTIVE='test'; .\mvnw.cmd spring-boot:run  # Windows
 ```
 
 ---
 
 ## Variables de entorno
 
-Copia `.env.example` a `.env` y ajusta los valores:
+Usa `.env.test` para pruebas y `.env.production` para producción del backend. El frontend mantiene sus propios archivos `.env.test` y `.env.production` para `VITE_*`.
 
 | Variable | Descripción | Valor por defecto |
 |---|---|---|
-| `DB_URL` | JDBC URL de PostgreSQL | `jdbc:postgresql://localhost:5432/SERVI` |
+| `DB_URL` | JDBC URL de PostgreSQL | `jdbc:postgresql://localhost:5432/SERVI_TEST` |
 | `DB_USER` | Usuario PostgreSQL | `postgres` |
 | `DB_PASSWORD` | Contraseña PostgreSQL | *(vacío)* |
 | `JWT_SECRET` | Clave secreta JWT (mínimo 256 bits) | *(requerida)* |
 | `JWT_EXPIRATION_MS` | Expiración del token en ms | `36000000` (10 h) |
+| `EMAIL_ENCRYPTION_KEY` | Clave Base64 de 32 bytes para cifrar credenciales SMTP guardadas desde Configuración | *(requerida para guardar/cambiar la contraseña SMTP)* |
 | `APP_CORS_ORIGINS` | Orígenes CORS permitidos (coma) | `http://localhost:5173` |
 | `SERVER_PORT` | Puerto HTTP del servidor | `8080` |
 | `REPORTS_STORAGE_PATH` | Ruta de almacenamiento de reportes | `./reports-storage` |
@@ -70,7 +70,13 @@ Copia `.env.example` a `.env` y ajusta los valores:
 | `MULTIPART_MAX_REQUEST_SIZE` | Límite HTTP total multipart, incluido overhead | `10MB` |
 | `DDL_AUTO` | Estrategia Hibernate DDL | `update` |
 
-> **Producción:** Establece `DDL_AUTO=validate` y gestiona el esquema con Flyway/Liquibase.
+> **Producción:** Establece `SPRING_PROFILES_ACTIVE=production`, `DDL_AUTO=validate` y gestiona el esquema con Flyway.
+
+### Correo SMTP
+
+Genera `EMAIL_ENCRYPTION_KEY` fuera del repositorio con `openssl rand -base64 32` y configúrala en el entorno del servicio antes de guardar o cambiar la contraseña SMTP desde Configuración. La clave debe permanecer estable entre reinicios y mantenerse en el gestor de secretos del entorno; no la incluyas en Git. Cambiarla sin volver a cifrar las credenciales guardadas impedirá descifrarlas.
+
+Las migraciones Flyway V21–V23 agregan la configuración SMTP, las tareas programadas y la marca de notificación de garantía. Flyway queda habilitado en `test` y `production`; en producción revisa el historial de migraciones y respalda la base antes del despliegue.
 
 ---
 
@@ -174,14 +180,14 @@ sudo mkdir -p /opt/inventory-backend /var/lib/inventory-backend/reports-storage 
 sudo chown -R inventory:inventory /opt/inventory-backend /var/lib/inventory-backend
 
 sudo cp "$(find target -maxdepth 1 -name 'inventory-backend-*.jar' ! -name '*.original' | head -n1)" /opt/inventory-backend/app.jar
-sudo cp .env.example /opt/inventory-backend/.env
-sudo chown inventory:inventory /opt/inventory-backend/app.jar /opt/inventory-backend/.env
-sudo chmod 640 /opt/inventory-backend/.env
+sudo cp .env.production /opt/inventory-backend/.env.production
+sudo chown inventory:inventory /opt/inventory-backend/app.jar /opt/inventory-backend/.env.production
+sudo chmod 640 /opt/inventory-backend/.env.production
 ```
 
 ### 4. Configurar variables
 
-Edita `/opt/inventory-backend/.env` con valores reales:
+Edita `/opt/inventory-backend/.env.production` con valores reales:
 
 ```env
 DB_URL=jdbc:postgresql://127.0.0.1:5432/SERVI
@@ -238,7 +244,7 @@ El repositorio incluye:
 1. El repositorio debe existir ya clonado en la ruta configurada en `DEPLOY_PATH`.
 2. El servidor debe tener `git`, `bash`, `curl`, `openssh-client`, `systemd` y **JDK 17**.
 3. La configuración privada debe vivir fuera del control de versiones, por ejemplo:
-   - `/opt/inventory-backend/.env`
+  - `/opt/inventory-backend/.env.production`
    - `/opt/inventory-backend/config/application-production.properties`
 4. El usuario de despliegue debe poder ejecutar `systemctl restart inventory-backend`, `systemctl is-active inventory-backend`, `systemctl status inventory-backend` y `journalctl -u inventory-backend` vía `sudo` sin contraseña.
 
