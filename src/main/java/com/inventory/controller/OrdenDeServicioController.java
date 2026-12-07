@@ -132,8 +132,7 @@ public class OrdenDeServicioController {
     @PreAuthorize("hasAuthority('orders.read')")
     public ResponseEntity<?> listar(Authentication auth) {
         try {
-            List<OrdenDeServicioDto> list = service.obtenerTodosServicios();
-            return ResponseEntity.ok(ordenesVisiblesPara(list, auth));
+            return ResponseEntity.ok(service.obtenerTodosServicios());
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error: " + e.getMessage());
         }

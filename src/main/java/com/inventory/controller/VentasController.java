@@ -121,18 +121,11 @@ public class VentasController {
         }
     }
 
-    /**
-     * Lista ventas. ADMIN ve todas; TECNICO solo ve las ventas que registró él.
-     */
+    /** Lista todas las ventas visibles para el permiso sales.read. */
     @GetMapping("/listar")
     @PreAuthorize("hasAuthority('sales.read')")
     public ResponseEntity<List<VentaDto>> obtenerTodasVentas(Authentication auth) {
-        boolean isTecnico = auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_TECNICO"));
-        List<VentaDto> ventas = isTecnico
-                ? ventasService.obtenerVentasUsuario(auth.getName())
-                : ventasService.obtenerTodasVentas();
-        return ResponseEntity.ok(ventas);
+        return ResponseEntity.ok(ventasService.obtenerTodasVentas());
     }
 
     @GetMapping("/form-data")

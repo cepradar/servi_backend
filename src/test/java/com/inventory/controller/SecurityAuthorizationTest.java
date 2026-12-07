@@ -1,7 +1,9 @@
 package com.inventory.controller;
 
 import com.inventory.dto.RegisterRequest;
+import com.inventory.dto.OrdenDeServicioDto;
 import com.inventory.dto.VentaDto;
+import com.inventory.service.OrdenDeServicioService;
 import com.inventory.service.DocumentoGeneradorService;
 import com.inventory.service.VentasService;
 import com.inventory.service.UsuarioService;
@@ -175,11 +177,17 @@ class SecurityAuthorizationTest {
     }
 
     @Test
-    void tecnicoConsultaSoloVentasPropiasEnTodosLosFiltros() {
+    void tecnicoVeTodasLasVentasDelListadoPeroConservaFiltrosPersonales() {
         VentasService service = mock(VentasService.class);
         VentasController controller = new VentasController();
         ReflectionTestUtils.setField(controller, "ventasService", service);
         var tecnico = authentication("tecnico-1", "TECNICO");
+        when(service.obtenerTodasVentas()).thenReturn(List.of(new VentaDto(), new VentaDto()));
+        var lista = controller.obtenerTodasVentas(tecnico);
+        assertEquals(2, lista.getBody().size());
+        verify(service).obtenerTodasVentas();
+        verify(service, never()).obtenerVentasUsuario("tecnico-1");
+
         var inicio = LocalDateTime.of(2026, 1, 1, 0, 0);
         var fin = inicio.plusDays(1);
         when(service.obtenerTotalVentasEnRangoUsuario(inicio, fin, "tecnico-1")).thenReturn(BigDecimal.ZERO);
@@ -197,6 +205,20 @@ class SecurityAuthorizationTest {
         verify(service, never()).obtenerVentasEnRango(inicio, fin);
         verify(service, never()).obtenerVentasPorComprador("cliente");
         verify(service, never()).obtenerTotalVentasEnRango(inicio, fin);
+    }
+
+    @Test
+    void tecnicoVeTodasLasOrdenesDelListadoGeneral() {
+        OrdenDeServicioService service = mock(OrdenDeServicioService.class);
+        OrdenDeServicioController controller = new OrdenDeServicioController();
+        ReflectionTestUtils.setField(controller, "service", service);
+        when(service.obtenerTodosServicios()).thenReturn(List.of(new OrdenDeServicioDto(), new OrdenDeServicioDto()));
+
+        var response = controller.listar(authentication("tecnico-1", "TECNICO"));
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(2, ((List<?>) response.getBody()).size());
+        verify(service).obtenerTodosServicios();
     }
 
     @Test

@@ -111,7 +111,7 @@ class RbacHttpIntegrationTest {
             var tecnicoList = request(HttpMethod.GET, "/api/ventas/listar", technicianToken, null);
             assertEquals(HttpStatus.OK, tecnicoList.getStatusCode());
             assertTrue(tecnicoList.getBody().contains(own));
-            assertFalse(tecnicoList.getBody().contains(other));
+            assertTrue(tecnicoList.getBody().contains(other));
             assertEquals(HttpStatus.FORBIDDEN, request(HttpMethod.GET, "/api/ventas/" + other, technicianToken, null).getStatusCode());
             assertEquals(HttpStatus.FORBIDDEN, request(HttpMethod.POST, "/api/ventas/" + other + "/pagar", technicianToken, Map.of("formaPago", "EFECTIVO")).getStatusCode());
             assertEquals(HttpStatus.CONFLICT, request(HttpMethod.POST, "/api/ventas/" + online + "/pagar", adminToken, Map.of("formaPago", "EFECTIVO")).getStatusCode());
@@ -154,6 +154,10 @@ class RbacHttpIntegrationTest {
 
             assertEquals(HttpStatus.OK, request(HttpMethod.GET, "/api/servicios-reparacion/" + ownOrder, technicianToken, null).getStatusCode());
             assertEquals(HttpStatus.FORBIDDEN, request(HttpMethod.GET, "/api/servicios-reparacion/" + otherOrder, technicianToken, null).getStatusCode());
+            var technicianOrders = request(HttpMethod.GET, "/api/servicios-reparacion/listar", technicianToken, null);
+            assertEquals(HttpStatus.OK, technicianOrders.getStatusCode());
+            assertTrue(technicianOrders.getBody().contains(ownOrder));
+            assertTrue(technicianOrders.getBody().contains(otherOrder));
             assertEquals(HttpStatus.OK, request(HttpMethod.GET, "/api/servicios-reparacion/" + otherOrder, adminToken, null).getStatusCode());
             assertEquals(HttpStatus.FORBIDDEN, request(HttpMethod.POST, "/api/ventas/" + otherSale + "/pagar", technicianToken, Map.of("formaPago", "TRANSFERENCIA")).getStatusCode());
             assertEquals(HttpStatus.OK, request(HttpMethod.POST, "/api/ventas/" + ownSale + "/pagar", technicianToken, Map.of("formaPago", "TRANSFERENCIA")).getStatusCode());
