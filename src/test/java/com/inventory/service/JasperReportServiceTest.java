@@ -31,6 +31,8 @@ class JasperReportServiceTest {
             JasperReport report = service.getSystemTemplate(templateName);
             assertNotNull(report, templateName);
         }
+        assertNotNull(service.compileJrxml(Files.readAllBytes(
+                Path.of("reports-storage/system_orden_servicio.jrxml"))));
     }
 
     @Test
@@ -136,6 +138,40 @@ class JasperReportServiceTest {
         assertTrue(text.contains("DOCUMENTO INTERNO NO VALIDADO"));
         assertTrue(text.contains("Diagnóstico"));
         assertTrue(text.contains("Repuesto"));
+        reader.close();
+    }
+
+    @Test
+    void generaOrdenConTodasLasLineasDeServicio() throws Exception {
+        JasperReportService service = new JasperReportService(mock(ReportStorageService.class));
+        var primero = new com.inventory.dto.OrdenDeServicioDetalleDto();
+        primero.setRegServicio(1);
+        primero.setServicioCodigo("SRV-01");
+        primero.setServicioNombre("Mantenimiento preventivo");
+        primero.setCantidad(1);
+        primero.setPrecioUnitario(new BigDecimal("25000.00"));
+        primero.setSubtotal(new BigDecimal("25000.00"));
+        primero.setObservaciones("Limpieza interna realizada");
+        primero.setCierreTecnico("Equipo probado y operativo");
+        var segundo = new com.inventory.dto.OrdenDeServicioDetalleDto();
+        segundo.setRegServicio(2);
+        segundo.setServicioCodigo("SRV-02");
+        segundo.setServicioNombre("Cambio de componente");
+        segundo.setCantidad(2);
+        segundo.setPrecioUnitario(new BigDecimal("12000.00"));
+        segundo.setSubtotal(new BigDecimal("24000.00"));
+
+        byte[] pdf = service.exportToPdf(service.getSystemTemplate("orden_servicio"),
+                new java.util.HashMap<>(Map.of("EMPRESA_NOMBRE", "ServiPrada")),
+                new JRBeanCollectionDataSource(List.of(primero, segundo)));
+
+        PdfReader reader = new PdfReader(pdf);
+        String text = new PdfTextExtractor(reader).getTextFromPage(1);
+        assertTrue(text.contains("Mantenimiento preventivo"));
+        assertTrue(text.contains("Limpieza interna realizada"));
+        assertTrue(text.contains("Equipo probado y operativo"));
+        assertTrue(text.contains("Cambio de componente"));
+        assertTrue(text.contains("SRV-02"));
         reader.close();
     }
 

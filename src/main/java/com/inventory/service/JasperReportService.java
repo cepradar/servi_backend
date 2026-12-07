@@ -279,7 +279,8 @@ public class JasperReportService {
     public byte[] generarOrdenServicio(OrdenDeServicioDto orden, Map<String, String> empresa) throws JRException {
         JasperReport template = getSystemTemplate("orden_servicio");
         Map<String, Object> params = buildOrdenParams(orden, empresa);
-        return exportToPdf(template, params, new JREmptyDataSource(1));
+        return exportToPdf(template, params, new JRBeanCollectionDataSource(
+            orden.getDetalles() != null ? orden.getDetalles() : Collections.emptyList()));
     }
 
     /**
@@ -290,7 +291,8 @@ public class JasperReportService {
         byte[] jrxmlBytes = storageService.readFile(jrxmlNombre);
         JasperReport report = compileJrxml(jrxmlBytes);
         Map<String, Object> params = buildOrdenParams(orden, empresa);
-        return exportToPdf(report, params, new JREmptyDataSource(1));
+        return exportToPdf(report, params, new JRBeanCollectionDataSource(
+            orden.getDetalles() != null ? orden.getDetalles() : Collections.emptyList()));
     }
 
     /**
