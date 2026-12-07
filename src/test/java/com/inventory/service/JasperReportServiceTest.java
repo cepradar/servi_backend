@@ -3,6 +3,7 @@ package com.inventory.service;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
 import net.sf.jasperreports.engine.data.JRMapCollectionDataSource;
+import com.inventory.dto.VentaDto;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import org.junit.jupiter.api.Test;
@@ -153,31 +154,40 @@ class JasperReportServiceTest {
         primero.setSubtotal(new BigDecimal("25000.00"));
         primero.setObservaciones("Limpieza interna realizada");
         primero.setCierreTecnico("Equipo probado y operativo");
-        var segundo = new com.inventory.dto.OrdenDeServicioDetalleDto();
-        segundo.setRegServicio(2);
-        segundo.setServicioCodigo("SRV-02");
-        segundo.setServicioNombre("Cambio de componente");
-        segundo.setCantidad(2);
-        segundo.setPrecioUnitario(new BigDecimal("12000.00"));
-        segundo.setSubtotal(new BigDecimal("24000.00"));
+        List<Map<String, ?>> rows = new java.util.ArrayList<>(
+            JasperReportService.crearFilasServiciosOrden(List.of(primero)));
+        rows.add(JasperReportService.crearFilaOrden(2, "Producto", "P-01", "Filtro de carbón", 2,
+            new BigDecimal("12000.00"), new BigDecimal("24000.00"), null, null));
 
         byte[] pdf = service.exportToPdf(service.getSystemTemplate("orden_servicio"),
-            new java.util.HashMap<>(Map.of("EMPRESA_NOMBRE", "ServiPrada", "TOTAL_COSTO", "$ 49.000,00")),
-                new JRBeanCollectionDataSource(List.of(primero, segundo)));
+            new java.util.HashMap<>(Map.of("EMPRESA_NOMBRE", "ServiPrada", "TOTAL_COSTO", "$ 49.000,00",
+                "PARTES_CAMBIADAS", "Filtro de carbón")),
+            new JRMapCollectionDataSource(rows));
 
         PdfReader reader = new PdfReader(pdf);
         String text = new PdfTextExtractor(reader).getTextFromPage(1);
         assertTrue(text.contains("Mantenimiento preventivo"));
         assertTrue(text.contains("Limpieza interna realizada"));
         assertTrue(text.contains("Equipo probado y operativo"));
-        assertTrue(text.contains("Cambio de componente"));
-        assertTrue(text.contains("SRV-02"));
+        assertTrue(text.contains("Filtro de carbón"));
+        assertTrue(!text.contains("Partes cambiadas:"));
+        assertEquals(1, text.split("Filtro de carbón", -1).length - 1);
+        assertTrue(text.contains("P-01"));
+        assertTrue(text.contains("Producto"));
+        assertTrue(text.contains("$ 49.000,00"));
         assertTrue(text.contains("$ 25.000,00"));
         assertTrue(text.contains("$ 24.000,00"));
         assertTrue(text.contains("TOTAL DE LA ORDEN"));
         assertTrue(!text.contains("Costo del servicio:"));
         assertEquals(1, text.split("TOTAL DE LA ORDEN", -1).length - 1);
         reader.close();
+
+        com.inventory.dto.OrdenDeServicioDto orden = new com.inventory.dto.OrdenDeServicioDto();
+        orden.setTotalCosto(new BigDecimal("25000.00"));
+        VentaDto venta = new VentaDto();
+        venta.setTotalVenta(new BigDecimal("24000.00"));
+        assertEquals(new BigDecimal("49000.00"), DocumentoGeneradorService.calcularTotalOrdenConVentas(
+            orden, List.of(venta)));
     }
 
     @Test

@@ -11,6 +11,7 @@ import net.sf.jasperreports.engine.JREmptyDataSource;
 import net.sf.jasperreports.engine.JRException;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
+import net.sf.jasperreports.engine.data.JRMapCollectionDataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collections;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -130,12 +132,32 @@ public class DocumentoGeneradorService {
                 ReportTemplate.ModuloReporte.ORDENES,
                 ReportTemplate.TipoDocumento.ORDEN_SERVICIO);
 
-        Map<String, Object> params = buildOrdenParams(orden, empresa);
-        log.debug("Generando PDF de orden {}", ordenId);
-        JRBeanCollectionDataSource detalles = new JRBeanCollectionDataSource(
-                orden.getDetalles() != null ? orden.getDetalles() : Collections.emptyList());
+        List<VentaDto> ventas = Collections.emptyList();
         try {
-            return jasperService.exportToPdf(report, params, detalles);
+            if (orden.getId() != null) ventas = ventasService.obtenerVentasPorOrden(orden.getId());
+        } catch (Exception e) {
+            log.warn("No se pudieron obtener ventas asociadas a la orden {}: {}", ordenId, e.getMessage());
+        }
+        Map<String, Object> params = buildOrdenParams(orden, empresa, ventas);
+        List<Map<String, ?>> filas = new ArrayList<>(JasperReportService.crearFilasServiciosOrden(orden.getDetalles()));
+        int numeroFila = filas.size() + 1;
+        for (VentaDto venta : ventas) {
+            if (venta == null || !venta.isActivo()) continue;
+            if (venta.getDetalles() == null) continue;
+            for (VentaDetalleDto producto : venta.getDetalles()) {
+                if (producto == null || (producto.getTipoItem() != null
+                        && !"PRODUCTO".equalsIgnoreCase(producto.getTipoItem()))) continue;
+                if ((producto.getProductNombre() == null || producto.getProductNombre().isBlank())
+                        && (producto.getProductId() == null || producto.getProductId().isBlank())) continue;
+                filas.add(JasperReportService.crearFilaOrden(numeroFila++, "Producto", producto.getProductId(),
+                        producto.getProductNombre(), producto.getCantidad(), producto.getPrecioUnitario(),
+                        producto.getSubtotal(), null, null));
+            }
+        }
+        params.put("TOTAL_COSTO", formatMonto(calcularTotalOrdenConVentas(orden, ventas)));
+        log.debug("Generando PDF de orden {}", ordenId);
+        try {
+            return jasperService.exportToPdf(report, params, new JRMapCollectionDataSource(filas));
         } catch (JRException configuredTemplateFailure) {
             JasperReport systemReport = jasperService.getSystemTemplate("orden_servicio");
             if (report == systemReport) {
@@ -143,9 +165,7 @@ public class DocumentoGeneradorService {
             }
             log.warn("La plantilla configurada falló al generar la orden {}; se usará la plantilla del sistema: {}",
                     ordenId, configuredTemplateFailure.getMessage());
-                return jasperService.exportToPdf(systemReport, params,
-                    new JRBeanCollectionDataSource(orden.getDetalles() != null
-                        ? orden.getDetalles() : Collections.emptyList()));
+            return jasperService.exportToPdf(systemReport, params, new JRMapCollectionDataSource(filas));
         }
     }
 
@@ -394,7 +414,8 @@ public class DocumentoGeneradorService {
         return p;
     }
 
-    private Map<String, Object> buildOrdenParams(OrdenDeServicioDto orden, Map<String, String> empresa) {
+    private Map<String, Object> buildOrdenParams(OrdenDeServicioDto orden, Map<String, String> empresa,
+                                                  List<VentaDto> ventas) {
         Map<String, Object> p = new HashMap<>();
         // Empresa
         p.put("EMPRESA_NOMBRE",    safeGet(empresa, "nombre", "Mi Empresa"));
@@ -459,28 +480,17 @@ public class DocumentoGeneradorService {
 
         // Si existen ventas relacionadas con la orden, usar los nombres de productos
         // en los detalles de venta como 'partes cambiadas'. Si no, usar el campo de la orden.
-        String partesFromVentas = null;
-        try {
-            if (orden.getId() != null) {
-                List<VentaDto> ventas = ventasService.obtenerVentasPorOrden(orden.getId());
-                java.util.Set<String> nombres = new java.util.LinkedHashSet<>();
-                for (VentaDto v : ventas) {
-                    if (v == null || v.getDetalles() == null) continue;
-                    for (VentaDetalleDto vd : v.getDetalles()) {
-                        if (vd != null && vd.getProductNombre() != null && !vd.getProductNombre().isBlank()) {
-                            nombres.add(vd.getProductNombre().trim());
-                        }
-                    }
-                }
-                if (!nombres.isEmpty()) {
-                    partesFromVentas = String.join(", ", nombres);
+        java.util.Set<String> nombresPartes = new java.util.LinkedHashSet<>();
+        for (VentaDto venta : ventas) {
+            if (venta == null || !venta.isActivo() || venta.getDetalles() == null) continue;
+            for (VentaDetalleDto detalle : venta.getDetalles()) {
+                if (detalle != null && detalle.getProductNombre() != null && !detalle.getProductNombre().isBlank()) {
+                    nombresPartes.add(detalle.getProductNombre().trim());
                 }
             }
-        } catch (Exception e) {
-            log.warn("No se pudieron obtener ventas para orden {}: {}", orden.getId(), e.getMessage());
         }
-
-        p.put("PARTES_CAMBIADAS",      nvl(partesFromVentas != null ? partesFromVentas : trim(orden.getPartesCambiadas())));
+        p.put("PARTES_CAMBIADAS",      nvl(!nombresPartes.isEmpty()
+                ? String.join(", ", nombresPartes) : trim(orden.getPartesCambiadas())));
         p.put("COSTO_SERVICIO",        formatMonto(orden.getCostoServicio()));
         p.put("TOTAL_COSTO",           formatMonto(orden.getTotalCosto()));
         p.put("OBSERVACIONES",         nvl(orden.getObservaciones()));
@@ -488,6 +498,29 @@ public class DocumentoGeneradorService {
         p.put("TECNICO_NOMBRE",        nvl(orden.getTecnicoAsignadoNombre()));
         p.put("RECEPCIONISTA_NOMBRE",  nvl(orden.getUsuarioNombre()));
         return p;
+    }
+
+    static BigDecimal calcularTotalOrdenConVentas(OrdenDeServicioDto orden, List<VentaDto> ventas) {
+        BigDecimal total = orden != null && orden.getTotalCosto() != null
+                ? orden.getTotalCosto() : BigDecimal.ZERO;
+        if (ventas == null) return total;
+
+        for (VentaDto venta : ventas) {
+            if (venta == null || !venta.isActivo()) continue;
+            if (venta.getTotalVenta() != null) {
+                total = total.add(venta.getTotalVenta());
+                continue;
+            }
+            if (venta.getDetalles() == null) continue;
+            for (VentaDetalleDto detalle : venta.getDetalles()) {
+                if (detalle != null && (detalle.getTipoItem() == null
+                        || "PRODUCTO".equalsIgnoreCase(detalle.getTipoItem()))
+                        && detalle.getSubtotal() != null) {
+                    total = total.add(detalle.getSubtotal());
+                }
+            }
+        }
+        return total;
     }
 
     private String estadoOrdenParaReporte(OrdenDeServicioDto orden) {

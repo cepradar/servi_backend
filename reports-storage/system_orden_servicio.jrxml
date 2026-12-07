@@ -82,6 +82,7 @@
         <defaultValueExpression><![CDATA[new java.text.DecimalFormat("$ #,##0.00", new java.text.DecimalFormatSymbols(new java.util.Locale("es", "CO")))]]></defaultValueExpression>
     </parameter>
     <field name="regServicio" class="java.lang.Integer"/>
+    <field name="tipoItem" class="java.lang.String"/>
     <field name="servicioCodigo" class="java.lang.String"/>
     <field name="servicioNombre" class="java.lang.String"/>
     <field name="cantidad" class="java.lang.Integer"/>
@@ -89,7 +90,7 @@
     <field name="subtotal" class="java.math.BigDecimal"/>
     <field name="observaciones" class="java.lang.String"/>
     <field name="cierreTecnico" class="java.lang.String"/>
-    <title height="390">
+    <title height="370">
         <element kind="rectangle" x="0" y="0" width="535" height="60" forecolor="#1e3a5f" backcolor="#1e3a5f" mode="Opaque">
             <pen lineWidth="0"/>
         </element>
@@ -204,32 +205,28 @@
         <element kind="textField" x="5" y="336" width="525" height="30" fontName="SansSerif" fontSize="8.0" blankWhenNull="true" textAdjust="StretchHeight">
             <expression><![CDATA[$P{SOLUCION}]]></expression>
         </element>
-        <element kind="staticText" x="5" y="370" width="100" height="12" fontName="SansSerif" fontSize="8.0" bold="true">
-            <text><![CDATA[Partes cambiadas:]]></text>
-        </element>
-        <element kind="textField" x="105" y="370" width="425" height="12" fontName="SansSerif" fontSize="8.0" blankWhenNull="true">
-            <expression><![CDATA[$P{PARTES_CAMBIADAS}]]></expression>
-        </element>
     </title>
     <columnHeader height="22">
-        <element kind="staticText" x="0" y="0" width="38" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" hTextAlign="Center" vTextAlign="Middle"><text><![CDATA[N°]]></text></element>
-        <element kind="staticText" x="38" y="0" width="58" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" hTextAlign="Center" vTextAlign="Middle"><text><![CDATA[Código]]></text></element>
-        <element kind="staticText" x="96" y="0" width="205" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" vTextAlign="Middle"><text><![CDATA[Servicio y detalle técnico]]></text></element>
-        <element kind="staticText" x="301" y="0" width="42" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" hTextAlign="Center" vTextAlign="Middle"><text><![CDATA[Cant.]]></text></element>
-        <element kind="staticText" x="343" y="0" width="90" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" hTextAlign="Right" vTextAlign="Middle"><text><![CDATA[Valor unitario]]></text></element>
-        <element kind="staticText" x="433" y="0" width="102" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" hTextAlign="Right" vTextAlign="Middle"><text><![CDATA[Subtotal]]></text></element>
+        <element kind="staticText" x="0" y="0" width="32" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" hTextAlign="Center" vTextAlign="Middle"><text><![CDATA[N°]]></text></element>
+        <element kind="staticText" x="32" y="0" width="60" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" hTextAlign="Center" vTextAlign="Middle"><text><![CDATA[Código]]></text></element>
+        <element kind="staticText" x="92" y="0" width="180" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" vTextAlign="Middle"><text><![CDATA[Descripción]]></text></element>
+        <element kind="staticText" x="272" y="0" width="54" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" hTextAlign="Center" vTextAlign="Middle"><text><![CDATA[Tipo]]></text></element>
+        <element kind="staticText" x="326" y="0" width="44" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" hTextAlign="Center" vTextAlign="Middle"><text><![CDATA[Cant.]]></text></element>
+        <element kind="staticText" x="370" y="0" width="83" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" hTextAlign="Right" vTextAlign="Middle"><text><![CDATA[Valor unitario]]></text></element>
+        <element kind="staticText" x="453" y="0" width="82" height="22" mode="Opaque" backcolor="#E5E7EB" forecolor="#111827" fontName="SansSerif" fontSize="7.0" bold="true" hTextAlign="Right" vTextAlign="Middle"><text><![CDATA[Subtotal]]></text></element>
     </columnHeader>
     <detail>
-        <band height="34" splitType="Stretch">
-            <element kind="textField" x="0" y="0" width="38" height="34" fontName="SansSerif" fontSize="7.0" hTextAlign="Center" vTextAlign="Top" blankWhenNull="true"><expression><![CDATA[$F{regServicio}]]></expression></element>
-            <element kind="textField" x="38" y="0" width="58" height="34" fontName="SansSerif" fontSize="7.0" hTextAlign="Center" vTextAlign="Top" blankWhenNull="true"><expression><![CDATA[$F{servicioCodigo}]]></expression></element>
-            <element kind="textField" x="96" y="0" width="205" height="34" fontName="SansSerif" fontSize="7.0" textAdjust="StretchHeight" blankWhenNull="true"><expression><![CDATA[String.valueOf($F{servicioNombre} == null ? "" : $F{servicioNombre})
+        <band height="38" splitType="Stretch">
+            <element kind="textField" x="0" y="0" width="32" height="38" fontName="SansSerif" fontSize="7.0" hTextAlign="Center" vTextAlign="Top" blankWhenNull="true"><expression><![CDATA[$F{regServicio}]]></expression></element>
+            <element kind="textField" x="32" y="0" width="60" height="38" fontName="SansSerif" fontSize="7.0" hTextAlign="Center" vTextAlign="Top" blankWhenNull="true"><expression><![CDATA[$F{servicioCodigo}]]></expression></element>
+            <element kind="textField" x="92" y="0" width="180" height="38" fontName="SansSerif" fontSize="7.0" textAdjust="StretchHeight" blankWhenNull="true"><expression><![CDATA[String.valueOf($F{servicioNombre} == null ? "" : $F{servicioNombre})
                 + ($F{observaciones} == null || $F{observaciones}.isBlank() ? "" : "\nObservación: " + $F{observaciones})
                 + ($F{cierreTecnico} == null || $F{cierreTecnico}.isBlank() ? "" : "\nCierre: " + $F{cierreTecnico})]]></expression></element>
-            <element kind="textField" x="301" y="0" width="42" height="34" fontName="SansSerif" fontSize="7.0" hTextAlign="Center" vTextAlign="Top" blankWhenNull="true"><expression><![CDATA[$F{cantidad}]]></expression></element>
-            <element kind="textField" x="343" y="0" width="90" height="34" fontName="SansSerif" fontSize="7.0" hTextAlign="Right" vTextAlign="Top" blankWhenNull="true"><expression><![CDATA[$P{FMT_MONEDA}.format($F{precioUnitario} == null ? java.math.BigDecimal.ZERO : $F{precioUnitario})]]></expression></element>
-            <element kind="textField" x="433" y="0" width="102" height="34" fontName="SansSerif" fontSize="7.0" hTextAlign="Right" vTextAlign="Top" blankWhenNull="true"><expression><![CDATA[$P{FMT_MONEDA}.format($F{subtotal} == null ? java.math.BigDecimal.ZERO : $F{subtotal})]]></expression></element>
-            <element kind="line" x="0" y="33" width="535" height="1" forecolor="#D1D5DB"/>
+            <element kind="textField" x="272" y="0" width="54" height="38" fontName="SansSerif" fontSize="7.0" hTextAlign="Center" vTextAlign="Top" blankWhenNull="true"><expression><![CDATA[$F{tipoItem}]]></expression></element>
+            <element kind="textField" x="326" y="0" width="44" height="38" fontName="SansSerif" fontSize="7.0" hTextAlign="Center" vTextAlign="Top" blankWhenNull="true"><expression><![CDATA[$F{cantidad}]]></expression></element>
+            <element kind="textField" x="370" y="0" width="83" height="38" fontName="SansSerif" fontSize="7.0" hTextAlign="Right" vTextAlign="Top" blankWhenNull="true"><expression><![CDATA[$P{FMT_MONEDA}.format($F{precioUnitario} == null ? java.math.BigDecimal.ZERO : $F{precioUnitario})]]></expression></element>
+            <element kind="textField" x="453" y="0" width="82" height="38" fontName="SansSerif" fontSize="7.0" hTextAlign="Right" vTextAlign="Top" blankWhenNull="true"><expression><![CDATA[$P{FMT_MONEDA}.format($F{subtotal} == null ? java.math.BigDecimal.ZERO : $F{subtotal})]]></expression></element>
+            <element kind="line" x="0" y="37" width="535" height="1" forecolor="#D1D5DB"/>
         </band>
     </detail>
     <summary height="140" splitType="Stretch">

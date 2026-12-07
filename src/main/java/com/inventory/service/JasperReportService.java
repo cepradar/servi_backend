@@ -1,10 +1,12 @@
 package com.inventory.service;
 
 import com.inventory.dto.OrdenDeServicioDto;
+import com.inventory.dto.OrdenDeServicioDetalleDto;
 import com.inventory.dto.VentaDetalleDto;
 import com.inventory.dto.VentaDto;
 import net.sf.jasperreports.engine.*;
 import net.sf.jasperreports.engine.data.JRBeanCollectionDataSource;
+import net.sf.jasperreports.engine.data.JRMapCollectionDataSource;
 import net.sf.jasperreports.engine.design.JRCompiler;
 import net.sf.jasperreports.engine.SimpleJasperReportsContext;
 import net.sf.jasperreports.pdf.JRPdfExporter;
@@ -279,8 +281,7 @@ public class JasperReportService {
     public byte[] generarOrdenServicio(OrdenDeServicioDto orden, Map<String, String> empresa) throws JRException {
         JasperReport template = getSystemTemplate("orden_servicio");
         Map<String, Object> params = buildOrdenParams(orden, empresa);
-        return exportToPdf(template, params, new JRBeanCollectionDataSource(
-            orden.getDetalles() != null ? orden.getDetalles() : Collections.emptyList()));
+        return exportToPdf(template, params, new JRMapCollectionDataSource(crearFilasServiciosOrden(orden.getDetalles())));
     }
 
     /**
@@ -291,8 +292,42 @@ public class JasperReportService {
         byte[] jrxmlBytes = storageService.readFile(jrxmlNombre);
         JasperReport report = compileJrxml(jrxmlBytes);
         Map<String, Object> params = buildOrdenParams(orden, empresa);
-        return exportToPdf(report, params, new JRBeanCollectionDataSource(
-            orden.getDetalles() != null ? orden.getDetalles() : Collections.emptyList()));
+        return exportToPdf(report, params, new JRMapCollectionDataSource(crearFilasServiciosOrden(orden.getDetalles())));
+    }
+
+    static List<Map<String, ?>> crearFilasServiciosOrden(List<OrdenDeServicioDetalleDto> detalles) {
+        List<Map<String, ?>> filas = new ArrayList<>();
+        if (detalles == null) return filas;
+
+        int numero = 1;
+        for (OrdenDeServicioDetalleDto detalle : detalles) {
+            if (detalle == null) continue;
+            filas.add(crearFilaOrden(numero++, "Servicio", detalle.getServicioCodigo(), detalle.getServicioNombre(),
+                    detalle.getCantidad(), detalle.getPrecioUnitario(), detalle.getSubtotal(),
+                    detalle.getObservaciones(), detalle.getCierreTecnico()));
+        }
+        return filas;
+    }
+
+    static Map<String, ?> crearFilaOrden(int numero, String tipoItem, String codigo, String descripcion,
+                                         Integer cantidad, BigDecimal precioUnitario, BigDecimal subtotal,
+                                         String observaciones, String cierreTecnico) {
+        int cantidadNormalizada = cantidad != null ? cantidad : 0;
+        BigDecimal precioNormalizado = precioUnitario != null ? precioUnitario : BigDecimal.ZERO;
+        BigDecimal subtotalNormalizado = subtotal != null
+                ? subtotal
+                : precioNormalizado.multiply(BigDecimal.valueOf(cantidadNormalizada));
+        Map<String, Object> fila = new HashMap<>();
+        fila.put("regServicio", numero);
+        fila.put("tipoItem", tipoItem);
+        fila.put("servicioCodigo", codigo);
+        fila.put("servicioNombre", descripcion);
+        fila.put("cantidad", cantidadNormalizada);
+        fila.put("precioUnitario", precioNormalizado);
+        fila.put("subtotal", subtotalNormalizado);
+        fila.put("observaciones", observaciones);
+        fila.put("cierreTecnico", cierreTecnico);
+        return fila;
     }
 
     /**
